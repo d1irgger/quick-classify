@@ -131,13 +131,6 @@ quick-classify/
 
 以下路径只存在本机，已被 `.gitignore` 忽略，不会上传 GitHub：
 
-## 技术概览
-
-- 后端：单文件 Node.js ESM（`server.mjs`），只用内置模块；本地监听 `127.0.0.1:3218`，可用环境变量 `PORT` 覆盖。
-- 前端：原生 HTML / CSS / JavaScript，无框架、无构建步骤，浏览器直接加载 `public/`。
-- 音频：QQ 音乐授权后由本机代理转发 Range 流；高潮分析在浏览器 Web Audio 中本地解码估算，不上传音频。
-- 便携包：官方 Node.js 运行时 + 本仓库源码 + 许可证压缩为 ZIP，ZIP 本身不作为源码提交。
-
 ## License
 
 项目源代码采用 [MIT License](LICENSE)，Copyright (c) 2026 d1irgger。
