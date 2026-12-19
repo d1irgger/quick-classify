@@ -1,0 +1,12 @@
+{
+  "name": "qq-music-sampler-quick-classify",
+  "version": "2.2.0",
+  "private": true,
+  "type": "module",
+  "description": "快听分类：本地 QQ 音乐歌单 30 秒快速预览与快捷键实时归类工具",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.mjs --open",
+    "serve": "node server.mjs"
+  }
+}

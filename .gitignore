@@ -1,0 +1,27 @@
+# Local portable runtime, archives and unzipped test copies
+dist/
+out/
+release/
+runtime/
+*.zip
+*.tgz
+
+# Local classification state, which can include personal playlists and history
+data/
+scratch/
+
+# Dependencies, logs and local environment overrides
+node_modules/
+*.log
+npm-debug.log*
+.env
+.env.*
+cookies.txt
+*.cookie
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
