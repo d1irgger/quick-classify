@@ -244,6 +244,12 @@ function normalizeHotkeyCode(code) {
   return '';
 }
 
+function isTextEntryTarget(target) {
+  if (!(target instanceof HTMLElement) || target.closest('[hidden]')) return false;
+  if (target instanceof HTMLTextAreaElement || target.isContentEditable) return true;
+  return target instanceof HTMLInputElement && target.type !== 'range';
+}
+
 function hotkeyLabel(code) {
   const normalized = normalizeHotkeyCode(code);
   if (/^Digit[0-9]$/.test(normalized)) return normalized.slice(5);
@@ -1991,8 +1997,7 @@ function bindEvents() {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    const target = event.target;
-    if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+    if (isTextEntryTarget(event.target)) return;
     if (state.view !== 'player' || !state.playlist) return;
     const hotkeyCode = normalizeHotkeyCode(event.code);
     if (hotkeyCode && hotkeyCode !== 'KeyM') {
