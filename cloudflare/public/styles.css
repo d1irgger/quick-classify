@@ -66,7 +66,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 }
 
 /* ---------- top bar ---------- */
-.topbar { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 2px 2px 16px; }
+.topbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 2px 16px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand-mark {
   width: 44px; height: 44px; flex: 0 0 auto; border-radius: 13px;
@@ -1382,3 +1382,9 @@ body {
 
 .site-disclaimer{margin:22px 4px 0;color:#8a6a5f;font-size:12px;line-height:1.65;text-align:center}
 @media (max-width:640px){.site-disclaimer{margin-top:18px;font-size:11.5px}}
+
+.github-link{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:rgba(255,253,249,.88);color:#5b3a2e;font-size:13px;font-weight:700;text-decoration:none;transition:transform .16s ease,border-color .16s ease,color .16s ease}
+.github-link:hover{transform:translateY(-1px);border-color:rgba(242,92,61,.34);color:var(--accent-ink)}
+.site-disclaimer a{color:var(--accent-ink);font-weight:700;text-decoration:none}
+.site-disclaimer a:hover{text-decoration:underline}
+@media (max-width:640px){.github-link{padding:7px 11px;font-size:12px}}

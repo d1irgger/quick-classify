@@ -62,7 +62,7 @@
 仓库中同时保留 Windows 本地版和 Cloudflare 线上版源码：
 
 - 仓库根目录：Windows 本地版 v2.2.0
-- `cloudflare/`：Cloudflare Workers 线上版 v2.3.1
+- `cloudflare/`：Cloudflare Workers 线上版 v2.3.2
 
 如需自行部署线上版，请查看 [`cloudflare/README.md`](cloudflare/README.md)。
 
