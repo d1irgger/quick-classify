@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#fff7ec">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="快听分类">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>快听分类 · QQ 音乐 30 秒预览与快捷分类</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <path d="M4 13v-2M8 16.5V7.5M12 19V5M16 15.5V8.5M20 13v-2"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>快听分类</h1>
+          <p>QQ 音乐 · 30 秒预览与归类</p>
+        </div>
+      </div>
+    </header>
+
+    <main id="entryView" class="entry-view">
+      <section class="entry-card">
+        <span class="eyebrow">PREVIEW &amp; SORT · 30 秒快听</span>
+        <h2 class="entry-title">先听 30 秒，<br><em>顺手就分好类。</em></h2>
+        <p class="entry-lead">登录 QQ 音乐，选一个歌单开始快听：每首先听 30 秒，或切到高潮片段。听到想留的歌，点一下分类歌单（电脑上也可按快捷键），歌曲会实时写入并自动下一首。</p>
+        <form id="loadForm" class="load-form" novalidate>
+          <label for="playlistSelect">选择你的 QQ 音乐歌单</label>
+          <div class="input-row playlist-picker-row">
+            <select id="playlistSelect" name="playlist" aria-describedby="entryHint" disabled>
+              <option value="">请先扫码登录</option>
+            </select>
+            <button id="refreshPlaylistsBtn" class="btn-ghost refresh-playlists-btn" type="button">刷新列表</button>
+            <button id="loadBtn" class="btn-primary load-btn" type="submit">
+              <span class="btn-spinner" aria-hidden="true"></span>
+              <span id="loadBtnLabel">扫码登录</span>
+            </button>
+          </div>
+          <p id="entryHint" class="entry-hint" role="status">扫码登录后，这里会显示你的自建歌单、「我喜欢」和收藏歌单。</p>
+        </form>
+        <ul class="feature-list" aria-label="核心功能">
+          <li><span></span>30 秒快速预览</li>
+          <li><span></span>点选即归类</li>
+          <li><span></span>高潮片段可选</li>
+          <li><span></span>自动下一首</li>
+        </ul>
+      </section>
+    </main>
+
+    <main id="playerView" class="player-view" hidden>
+      <section class="playlist-head" aria-label="歌单信息">
+        <div id="playlistThumb" class="playlist-thumb" aria-hidden="true">
+          <img id="playlistCover" alt="" hidden>
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+          </svg>
+        </div>
+        <div class="playlist-meta">
+          <span class="eyebrow">当前歌单</span>
+          <h2 id="playlistTitle">歌单</h2>
+          <p><span id="playlistCreator"></span><span class="dot-sep">·</span><span id="playlistCount"></span></p>
+        </div>
+        <div class="playlist-actions">
+          <button id="changePlaylistBtn" class="btn-ghost" type="button" aria-expanded="false" aria-controls="changePlaylistMenu">更换歌单</button>
+          <div id="changePlaylistMenu" class="change-playlist-menu" hidden>
+            <div class="change-playlist-head">
+              <strong>更换歌单</strong>
+              <button id="changePlaylistRefreshBtn" type="button">刷新</button>
+            </div>
+            <div id="changePlaylistList" class="change-playlist-list" role="listbox" aria-label="账号歌单"></div>
+            <p id="changePlaylistStatus" class="change-playlist-status"></p>
+          </div>
+          <span id="classifySettingsSlot" class="classify-settings-slot"></span>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="player-panel" aria-label="快速预览播放器">
+          <div class="now-playing" id="nowPlaying" role="button" tabindex="0" aria-label="点按播放或暂停，左滑下一首，右滑上一首">
+            <div class="album-art" id="albumArt">
+              <img id="albumCover" alt="" hidden>
+              <div class="album-fallback" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="58" height="58" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+                </svg>
+              </div>
+              <span id="clipBadge" class="clip-badge">30 秒</span>
+            </div>
+            <div class="track-info">
+              <span id="trackPosition" class="eyebrow">第 1 首</span>
+              <h2 id="trackName">—</h2>
+              <p id="trackArtists" class="track-artists"></p>
+              <p id="trackAlbum" class="track-album"></p>
+              <p class="touch-hint">点按暂停 / 继续 · 左滑下一首 · 右滑上一首</p>
+            </div>
+          </div>
+
+          <div class="mode-row">
+            <div id="modeSwitch" class="segmented" role="group" aria-label="预览模式">
+              <button type="button" class="seg-btn active" data-mode="thirty" aria-pressed="true">
+                <strong>30 秒</strong><small>快速预览</small>
+              </button>
+              <button type="button" class="seg-btn" data-mode="climax" aria-pressed="false">
+                <strong>高潮片段</strong><small>智能定位</small>
+              </button>
+            </div>
+            <label id="lengthWrap" class="length-control" hidden>
+              <span>高潮时长</span>
+              <select id="climaxLength" aria-label="高潮片段时长">
+                <option value="15">15 秒</option>
+                <option value="20">20 秒</option>
+                <option value="30">30 秒</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="timeline">
+            <div class="time-row">
+              <span id="elapsed">0:00</span>
+              <span id="clipInfo">原曲 0:00–0:30</span>
+              <span id="clipDuration">0:30</span>
+            </div>
+            <input id="progress" class="progress" type="range" min="0" max="30" step="0.05" value="0" aria-label="片段进度" disabled>
+          </div>
+
+          <div class="controls">
+            <button id="prevBtn" class="ctrl-btn" type="button" aria-label="上一首" title="上一首（←）">
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true"><path d="M6 5a1 1 0 0 1 2 0v14a1 1 0 0 1-2 0V5Zm4.52 6.13 9.25-6.6A1 1 0 0 1 21.4 5.4v13.2a1 1 0 0 1-1.63.87l-9.25-6.6a1 1 0 0 1 0-1.74Z"/></svg>
+            </button>
+            <button id="playBtn" class="play-btn" type="button" aria-label="播放" title="播放 / 暂停（空格）" data-state="ready">
+              <svg class="icon-play" viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z"/></svg>
+              <svg class="icon-pause" viewBox="0 0 24 24" width="30" height="30" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.4"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.4"/></svg>
+              <span class="play-spinner" aria-hidden="true"></span>
+            </button>
+            <button id="nextBtn" class="ctrl-btn" type="button" aria-label="下一首" title="下一首（→）">
+              <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true"><path d="M18 5a1 1 0 0 0-2 0v14a1 1 0 0 0 2 0V5Zm-4.52 6.13L4.23 4.53A1 1 0 0 0 2.6 5.4v13.2a1 1 0 0 0 1.63.87l9.25-6.6a1 1 0 0 0 0-1.74Z"/></svg>
+            </button>
+            <div class="volume-control" role="group" aria-label="播放器音量">
+              <button id="volumeBtn" class="volume-btn" type="button" aria-label="静音" aria-pressed="false" title="静音 / 恢复音量" data-muted="false">
+                <svg class="icon-volume-on" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.2v5.6h3.8l4.8 3.9V5.3L7.8 9.2H4Z" fill="currentColor"/><path d="M15.7 8.6a4.9 4.9 0 0 1 0 6.8M18.4 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <svg class="icon-volume-off" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.2v5.6h3.8l4.8 3.9V5.3L7.8 9.2H4Z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </button>
+              <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" step="1" value="80" aria-label="播放器音量">
+              <output id="volumeValue" class="volume-value" for="volumeSlider">80%</output>
+            </div>
+            <button id="mobileClassifyBtn" class="mobile-classify-btn" type="button" aria-expanded="false" aria-controls="classifyPanel">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><path d="m17 16 2 2 3-3"/></svg>
+              <span>分类</span>
+            </button>
+          </div>
+
+          <div id="statusBar" class="status-bar" role="status" aria-live="polite">
+            <span class="status-spinner" aria-hidden="true"></span>
+            <span id="statusText">准备就绪</span>
+          </div>
+
+          <div id="errorPanel" class="error-panel" role="alert" hidden>
+            <p id="errorText"></p>
+            <div class="error-actions">
+              <button id="errorAccountBtn" class="btn-small primary" type="button">扫码登录</button>
+              <button id="errorRetryBtn" class="btn-small" type="button">重试</button>
+            </div>
+          </div>
+
+          <div class="shortcuts" aria-label="快捷键">
+            <span><kbd>空格</kbd> 播放 / 暂停</span>
+            <span><kbd>←</kbd><kbd>→</kbd> 上一首 / 下一首</span>
+            <span><kbd>M</kbd> 切换模式</span>
+            <span id="classifyShortcutHint"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> 分类并下一首</span>
+          </div>
+        </section>
+
+        <section class="queue-panel" aria-label="歌单曲目">
+          <div class="queue-head">
+            <div>
+              <h3>歌单曲目</h3>
+              <p id="queueSub">共 0 首</p>
+            </div>
+            <span class="queue-tip">点击任意歌曲开始预览</span>
+          </div>
+          <ol id="trackList" class="track-list" aria-label="歌曲列表"></ol>
+        </section>
+
+        <aside id="classifyPanel" class="classify-panel" aria-label="快捷分类">
+          <div class="classify-panel-head">
+            <div class="classify-heading">
+              <h3>快捷分类</h3>
+              <p>点按目标歌单即可归类</p>
+            </div>
+            <button id="classifySettingsBtn" class="classify-settings-btn" type="button" title="设置目标歌单与快捷键" aria-label="设置目标歌单与快捷键">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>
+              </svg>
+              <span>设置</span>
+            </button>
+          </div>
+          <div id="classifyList" class="classify-list" role="group" aria-label="目标歌单与加入快捷键"></div>
+          <div class="classify-foot">
+            <div class="classify-feedback" data-state="">
+              <span id="classifyStatusText" class="classify-status-text" role="status" aria-live="polite">扫码登录并设置目标歌单后即可分类</span>
+              <button id="classifyRetryBtn" class="classify-retry-btn" type="button" hidden>重试</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <div id="cookieModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="cookieTitle" hidden>
+    <div class="modal-backdrop" data-close="1"></div>
+    <form id="cookieForm" class="modal-card" novalidate>
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">账号权限</span>
+          <h2 id="cookieTitle">连接 QQ 音乐账号</h2>
+        </div>
+        <button type="button" class="icon-close" data-close="1" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="modal-desc">同一台手机：点按钮打开 QQ 音乐确认；另一台设备可用 QQ 音乐直接扫二维码。成功后会自动获取并保存 QQ 音乐 Cookie，不用再到电脑里复制。登录后可让更多歌曲返回完整音频，并允许「快捷分类」把歌曲实时加入你自己账号里的目标歌单。</p>
+      <div class="qr-login" aria-label="扫码登录">
+        <div class="qr-panel">
+          <div class="qr-frame">
+            <img id="qrLoginImg" alt="QQ 音乐登录二维码" hidden>
+            <div id="qrLoginPlaceholder" class="qr-placeholder" role="status">正在生成二维码…</div>
+          </div>
+          <p id="qrLoginStatus" class="qr-status" role="status" aria-live="polite">正在生成二维码…</p>
+          <div class="qr-open-actions">
+            <a id="qrOpenAppLink" class="btn-primary qr-open-app-link" aria-disabled="true">正在准备打开 QQ 音乐…</a>
+            <button id="qrCopyConfirmBtn" class="btn-ghost qr-copy-confirm-btn" type="button" disabled>复制 QQ 音乐确认链接</button>
+            <p id="qrOpenStatus" class="qr-open-status" role="status" aria-live="polite">同一台手机优先按上方提示确认登录。</p>
+          </div>
+          <div class="qr-actions">
+            <a id="qrOpenFallbackLink" class="btn-ghost qr-open-fallback-link" target="_blank" rel="noopener noreferrer" aria-disabled="true">确认页链接</a>
+            <button id="qrRefreshBtn" class="btn-ghost" type="button">刷新二维码</button>
+            <a id="qrSaveLink" class="btn-ghost qr-save-link" download="qqmusic-login-qr.png" aria-disabled="true">保存二维码图片</a>
+          </div>
+          <p id="qrHelp" class="qr-help">同一台手机：点“打开 QQ 音乐确认登录”，在 QQ 音乐确认页点确认后切回本页，页面会自动保存。若按钮拉不起来，可保存二维码图片后在 QQ 音乐扫一扫里从相册选择。另一台设备：用 QQ 音乐直接扫上方二维码。</p>
+        </div>
+      </div>
+      <div class="privacy-note">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span>扫码登录通过 QQ 音乐非官方接口完成，不是官方授权。Cookie 只保存在当前浏览器的 localStorage 中；QQ 音乐确认结果由当前浏览器直接接收，Worker 仅在换票请求中临时处理并返回给当前浏览器，不保存、不写日志。任何能使用这个浏览器配置的人都可能读取它，请勿在公共电脑登录；可用下方按钮清除已保存的 Cookie。</span>
+      </div>
+      <details id="manualCookieDetails" class="manual-cookie">
+        <summary>扫码不方便？手动粘贴 Cookie（备用）</summary>
+        <ol class="steps">
+          <li><span class="num">1</span><span>在浏览器打开 <code>y.qq.com</code>，登录已开通 VIP 的 QQ 音乐账号。</span></li>
+          <li><span class="num">2</span><span>按 <code>F12</code> 打开开发者工具，切到“网络 / Network”，刷新页面。</span></li>
+          <li><span class="num">3</span><span>点开任意一条发往 <code>y.qq.com</code> 或 <code>musicu.fcg</code> 的请求，在请求头中找到 <code>Cookie</code>，复制整行的值。</span></li>
+          <li><span class="num">4</span><span>粘贴到下方并保存，保存后会自动重试当前歌曲。</span></li>
+        </ol>
+        <div class="cookie-field">
+          <label for="cookieInput">Cookie 值</label>
+          <input id="cookieInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="uin=...; qqmusic_key=...; ...">
+        </div>
+      </details>
+      <p id="cookieNote" class="modal-note" role="alert"></p>
+      <div class="modal-actions">
+        <button id="cookieClearBtn" class="btn-danger-ghost" type="button" hidden>清除已保存的登录 Cookie</button>
+        <button class="btn-ghost" type="button" data-close="1">取消</button>
+        <button id="cookieSaveBtn" class="btn-primary" type="submit" hidden>保存手动 Cookie</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="classifyModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="classifyTitle" hidden>
+    <div class="modal-backdrop" data-classify-close="1"></div>
+    <form id="classifyForm" class="modal-card classify-modal-card" novalidate>
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">快捷分类设置</span>
+          <h2 id="classifyTitle">目标歌单与快捷键</h2>
+        </div>
+        <button type="button" class="icon-close" data-classify-close="1" aria-label="关闭">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="modal-desc">选择最多 6 个分类歌单，并为每个歌单设置快捷键。点快捷键按钮后按一个字母或数字即可修改；<code class="inline-code">M</code> 已用于切换播放模式，不能占用。</p>
+      <div class="classify-modal-tools">
+        <button id="loadTargetsBtn" class="btn-ghost" type="button">读取我的歌单</button>
+        <button id="classifyCookieBtn" class="btn-ghost" type="button">打开扫码登录</button>
+      </div>
+      <div id="classifySelectors" class="classify-selectors"></div>
+      <div class="classify-add-row">
+        <button id="addClassifyRowBtn" class="classify-add-btn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>增加一个歌单</span>
+        </button>
+        <span id="classifyCapacity" class="classify-capacity"></span>
+      </div>
+      <p id="classifyModalNote" class="modal-note" role="status" aria-live="polite"></p>
+      <div class="privacy-note classify-warning">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
+        <span>分类会通过 QQ 音乐非官方接口实时写入，可能受登录状态、风控或接口变化影响。写入失败会保留记录，可手动重试。</span>
+      </div>
+      <div class="classify-danger-row">
+        <button id="clearLocalDataBtn" class="classify-clear-local-btn" type="button">清除本机登录与分类数据</button>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-ghost" type="button" data-classify-close="1">取消</button>
+        <button id="saveClassifyBtn" class="btn-primary" type="submit">保存歌单与快捷键</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <audio id="audio" preload="auto"></audio>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

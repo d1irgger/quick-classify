@@ -1,0 +1,24 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://*.qq.com data: blob:; media-src 'self' blob:; connect-src 'self' wss://mu.y.qq.com; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'
+
+/index.html
+  Cache-Control: no-cache
+
+/app.js
+  Cache-Control: no-cache
+
+/login-links.js
+  Cache-Control: no-cache
+
+/mobile-mqtt.js
+  Cache-Control: no-cache
+
+/styles.css
+  Cache-Control: no-cache
+
+
+

@@ -1,0 +1,17 @@
+{
+  "description": "快听分类个人线上版：Cloudflare Workers 无状态代理，QQ Cookie 与分类状态只存浏览器",
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  },
+  "license": "MIT",
+  "name": "quick-classify-cloudflare",
+  "private": true,
+  "scripts": {
+    "check": "node --check src/worker.js && node --check src/qq.js && node --check src/login.js && node --check src/qimei.js && node --check public/app.js && node --check public/login-links.js && node --check public/mobile-mqtt.js",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.mjs"
+  },
+  "type": "module",
+  "version": "2.3.0"
+}

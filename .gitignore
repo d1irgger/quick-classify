@@ -25,3 +25,6 @@ cookies.txt
 .DS_Store
 Thumbs.db
 desktop.ini
+cloudflare/.wrangler/
+cloudflare/.dev.vars
+cloudflare/.dev.vars.*
