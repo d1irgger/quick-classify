@@ -2,11 +2,18 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#edf5f7">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#fff7ec">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="快听分类">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>快听分类 · QQ 音乐 30 秒预览与快捷分类</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -23,46 +30,34 @@
           <p>QQ 音乐 · 30 秒预览与归类</p>
         </div>
       </div>
-      <div class="topbar-actions">
-        <button id="accountBtn" class="account-btn" type="button" title="填入 QQ 音乐 Cookie">
-          <span class="account-dot" aria-hidden="true"></span>
-          <span id="accountLabel">填入 Cookie</span>
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.5 19.3a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.7 8.5a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.1 1.61 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.36.9 1.23 1.5 2.2 1.5H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.5Z"/>
-          </svg>
-        </button>
-        <button id="quitBtn" class="quit-btn" type="button" title="退出本地服务" aria-label="退出本地服务">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v9"/>
-            <path d="M6.4 6.4a8 8 0 1 0 11.2 0"/>
-          </svg>
-        </button>
-      </div>
     </header>
 
     <main id="entryView" class="entry-view">
       <section class="entry-card">
         <span class="eyebrow">PREVIEW &amp; SORT · 30 秒快听</span>
         <h2 class="entry-title">先听 30 秒，<br><em>顺手就分好类。</em></h2>
-        <p class="entry-lead">读取你的 QQ 音乐歌单，每首先听开头 30 秒，也可以切到高潮片段自动定位。听到想留的歌，按一下自定义快捷键，就实时加入对应的 QQ 音乐歌单，并立即播下一首。</p>
+        <p class="entry-lead">填入 QQ 音乐 Cookie，选一个歌单开始快听：每首先听 30 秒，或切到高潮片段。听到想留的歌，点一下分类歌单（电脑上也可按快捷键），歌曲会实时写入并自动下一首。</p>
         <form id="loadForm" class="load-form" novalidate>
-          <label for="playlistInput">QQ 音乐歌单链接或 ID</label>
-          <div class="input-row">
-            <input id="playlistInput" name="playlist" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://y.qq.com/n/ryqq_v2/playlist/..." aria-describedby="entryHint">
+          <label for="playlistSelect">选择你的 QQ 音乐歌单</label>
+          <div class="input-row playlist-picker-row">
+            <select id="playlistSelect" name="playlist" aria-describedby="entryHint" disabled>
+              <option value="">请先填入 Cookie</option>
+            </select>
+            <button id="refreshPlaylistsBtn" class="btn-ghost refresh-playlists-btn" type="button">刷新列表</button>
             <button id="loadBtn" class="btn-primary load-btn" type="submit">
               <span class="btn-spinner" aria-hidden="true"></span>
-              <span id="loadBtnLabel">读取歌单</span>
+              <span id="loadBtnLabel">填入 Cookie</span>
             </button>
           </div>
-          <p id="entryHint" class="entry-hint" role="status">支持网页版歌单链接、分享链接或数字 ID。公开歌单可直接读取，随后就能边预览边归类。</p>
+          <p id="entryHint" class="entry-hint" role="status">填入 Cookie 后，这里会显示你的自建歌单、「我喜欢」和收藏歌单。</p>
         </form>
         <ul class="feature-list" aria-label="核心功能">
           <li><span></span>30 秒快速预览</li>
-          <li><span></span>快捷键实时归类</li>
+          <li><span></span>点选即归类</li>
           <li><span></span>高潮片段可选</li>
-          <li><span></span>播完 / 分完自动下一首</li>
+          <li><span></span>自动下一首</li>
         </ul>
+        <p class="site-disclaimer">非官方工具，与腾讯及 QQ 音乐无关。本页面只在本机运行；使用非官方接口可能触发账号风控，继续使用即表示你自行承担账号风险。</p>
       </section>
     </main>
 
@@ -79,12 +74,23 @@
           <h2 id="playlistTitle">歌单</h2>
           <p><span id="playlistCreator"></span><span class="dot-sep">·</span><span id="playlistCount"></span></p>
         </div>
-        <button id="changePlaylistBtn" class="btn-ghost" type="button">更换歌单</button>
+        <div class="playlist-actions">
+          <button id="changePlaylistBtn" class="btn-ghost" type="button" aria-expanded="false" aria-controls="changePlaylistMenu">更换歌单</button>
+          <div id="changePlaylistMenu" class="change-playlist-menu" hidden>
+            <div class="change-playlist-head">
+              <strong>更换歌单</strong>
+              <button id="changePlaylistRefreshBtn" type="button">刷新</button>
+            </div>
+            <div id="changePlaylistList" class="change-playlist-list" role="listbox" aria-label="账号歌单"></div>
+            <p id="changePlaylistStatus" class="change-playlist-status"></p>
+          </div>
+          <span id="classifySettingsSlot" class="classify-settings-slot"></span>
+        </div>
       </section>
 
       <div class="workspace">
         <section class="player-panel" aria-label="快速预览播放器">
-          <div class="now-playing">
+          <div class="now-playing" id="nowPlaying" role="button" tabindex="0" aria-label="点按播放或暂停，左滑下一首，右滑上一首">
             <div class="album-art" id="albumArt">
               <img id="albumCover" alt="" hidden>
               <div class="album-fallback" aria-hidden="true">
@@ -99,6 +105,7 @@
               <h2 id="trackName">—</h2>
               <p id="trackArtists" class="track-artists"></p>
               <p id="trackAlbum" class="track-album"></p>
+              <p class="touch-hint">点按暂停 / 继续 · 左滑下一首 · 右滑上一首</p>
             </div>
           </div>
 
@@ -150,6 +157,10 @@
               <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" step="1" value="80" aria-label="播放器音量">
               <output id="volumeValue" class="volume-value" for="volumeSlider">80%</output>
             </div>
+            <button id="mobileClassifyBtn" class="mobile-classify-btn" type="button" aria-expanded="false" aria-controls="classifyPanel">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><path d="m17 16 2 2 3-3"/></svg>
+              <span>分类</span>
+            </button>
           </div>
 
           <div id="statusBar" class="status-bar" role="status" aria-live="polite">
@@ -184,11 +195,11 @@
           <ol id="trackList" class="track-list" aria-label="歌曲列表"></ol>
         </section>
 
-        <aside class="classify-panel" aria-label="快捷分类">
+        <aside id="classifyPanel" class="classify-panel" aria-label="快捷分类">
           <div class="classify-panel-head">
             <div class="classify-heading">
               <h3>快捷分类</h3>
-              <p>按键实时归类</p>
+              <p>点按目标歌单即可归类</p>
             </div>
             <button id="classifySettingsBtn" class="classify-settings-btn" type="button" title="设置目标歌单与快捷键" aria-label="设置目标歌单与快捷键">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -209,20 +220,6 @@
     </main>
   </div>
 
-  <div id="stoppedScreen" class="stopped-screen" role="status" aria-live="polite" hidden>
-    <div class="stopped-card">
-      <span class="stopped-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3v9"/>
-          <path d="M6.4 6.4a8 8 0 1 0 11.2 0"/>
-        </svg>
-      </span>
-      <span class="eyebrow">LOCAL SERVICE STOPPED</span>
-      <h2>快听分类已退出</h2>
-      <p>本地服务已停止，现在可以关闭这个标签页。下次想继续预览和归类，请重新双击文件夹里的 start.vbs。</p>
-    </div>
-  </div>
-
   <div id="cookieModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="cookieTitle" hidden>
     <div class="modal-backdrop" data-close="1"></div>
     <form id="cookieForm" class="modal-card" novalidate>
@@ -235,26 +232,29 @@
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <p class="modal-desc">公开歌单不登录也能读取，但 QQ 音乐只向匿名会话开放部分歌曲。填入已开通 VIP 的网页版 Cookie，才能让更多歌曲返回完整音频用于 30 秒快速预览与高潮定位，并允许「快捷分类」把听到想留的歌实时加入你自己账号里的目标歌单。</p>
-      <ol class="steps">
-        <li><span class="num">1</span><span>在浏览器打开 <code>y.qq.com</code>，登录已开通 VIP 的 QQ 音乐账号。</span></li>
-        <li><span class="num">2</span><span>按 <code>F12</code> 打开开发者工具，切到“网络 / Network”，刷新页面。</span></li>
-        <li><span class="num">3</span><span>点开任意一条发往 <code>y.qq.com</code> 或 <code>musicu.fcg</code> 的请求，在请求头中找到 <code>Cookie</code>，复制整行的值。</span></li>
-        <li><span class="num">4</span><span>粘贴到下方并保存，保存后会自动重试当前歌曲。</span></li>
-      </ol>
+      <p class="modal-desc">手动粘贴已登录 QQ 音乐网页的 Cookie。Cookie 可让更多歌曲返回完整音频，并允许「快捷分类」读取账号歌单、把歌曲实时加入你自己账号里的目标歌单。</p>
       <div class="privacy-note">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        <span>Cookie 只保存在本机服务的内存中，不写入磁盘、不回显，仅用于向 QQ 音乐请求你的账号有权使用的播放和歌单写入操作。关闭或重启本服务后需要重新填入。</span>
+        <span>本工具为非官方工具，与腾讯及 QQ 音乐无关；手动 Cookie 通过 QQ 音乐非官方接口使用，不是官方授权，可能触发账号风控，继续使用即表示你自行承担账号风险。Cookie 只保存在当前浏览器的 localStorage 中；本机服务只在请求期间临时转发给 QQ 音乐，不保存、不写日志。任何能使用这个浏览器配置的人都可能读取它，请勿在公共电脑使用；可用下方按钮清除已保存的 Cookie。</span>
       </div>
-      <div class="cookie-field">
-        <label for="cookieInput">Cookie 值</label>
-        <input id="cookieInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="uin=...; qqmusic_key=...; ...">
+      <div class="manual-cookie">
+        <h3>手动粘贴 Cookie</h3>
+        <ol class="steps">
+          <li><span class="num">1</span><span>在浏览器打开 <code>y.qq.com</code>，登录已开通 VIP 的 QQ 音乐账号。</span></li>
+          <li><span class="num">2</span><span>按 <code>F12</code> 打开开发者工具，切到“网络 / Network”，刷新页面。</span></li>
+          <li><span class="num">3</span><span>点开任意一条发往 <code>y.qq.com</code> 或 <code>musicu.fcg</code> 的请求，在请求头中找到 <code>Cookie</code>，复制整行的值。</span></li>
+          <li><span class="num">4</span><span>粘贴到下方并保存，保存后会自动重试当前歌曲。</span></li>
+        </ol>
+        <div class="cookie-field">
+          <label for="cookieInput">Cookie 值</label>
+          <input id="cookieInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="uin=...; qqmusic_key=...; ...">
+        </div>
       </div>
       <p id="cookieNote" class="modal-note" role="alert"></p>
       <div class="modal-actions">
-        <button id="cookieClearBtn" class="btn-danger-ghost" type="button" hidden>清除已填入的 Cookie</button>
+        <button id="cookieClearBtn" class="btn-danger-ghost" type="button" hidden>清除已保存的登录 Cookie</button>
         <button class="btn-ghost" type="button" data-close="1">取消</button>
-        <button id="cookieSaveBtn" class="btn-primary" type="submit">保存</button>
+        <button id="cookieSaveBtn" class="btn-primary" type="submit">保存 Cookie</button>
       </div>
     </form>
   </div>
@@ -271,10 +271,10 @@
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <p class="modal-desc">先在 QQ 音乐账号里建好空歌单并登录，填入 Cookie 后读取你的歌单。每个目标可单独选择歌单和加入快捷键；点「增加一个歌单」每次多加一行，最多 6 个。点击快捷键按钮后直接按一个字母或数字即可修改，播放模式占用的 <code class="inline-code">M</code> 除外。</p>
+      <p class="modal-desc">选择最多 6 个分类歌单，并为每个歌单设置快捷键。点快捷键按钮后按一个字母或数字即可修改；<code class="inline-code">M</code> 已用于切换播放模式，不能占用。</p>
       <div class="classify-modal-tools">
         <button id="loadTargetsBtn" class="btn-ghost" type="button">读取我的歌单</button>
-        <button id="classifyCookieBtn" class="btn-ghost" type="button">打开 Cookie 设置</button>
+        <button id="classifyCookieBtn" class="btn-ghost" type="button">填入 Cookie</button>
       </div>
       <div id="classifySelectors" class="classify-selectors"></div>
       <div class="classify-add-row">
@@ -287,7 +287,10 @@
       <p id="classifyModalNote" class="modal-note" role="status" aria-live="polite"></p>
       <div class="privacy-note classify-warning">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>
-        <span>快捷分类通过 QQ 音乐非官方接口实时写入，可能受登录态、风控或接口调整影响。本地会保留待写入 / 失败记录与重试按钮，不会在后台自动重试；请先用测试歌曲确认你的账号可以正常归类。</span>
+        <span>分类会通过 QQ 音乐非官方接口实时写入，可能受登录状态、风控或接口变化影响。写入失败会保留记录，可手动重试。</span>
+      </div>
+      <div class="classify-danger-row">
+        <button id="clearLocalDataBtn" class="classify-clear-local-btn" type="button">清除本机登录与分类数据</button>
       </div>
       <div class="modal-actions">
         <button class="btn-ghost" type="button" data-classify-close="1">取消</button>

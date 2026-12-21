@@ -6,13 +6,17 @@ const STORE = {
   climaxLength: 'qms.climaxLength',
   volume: 'qms.volume',
   lastVolume: 'qms.lastVolume',
+  qqCookie: 'quick-classify.qqCookie.v1',
+  classify: 'quick-classify.classify.v3',
+  lastPlaylistTid: 'quick-classify.lastPlaylistTid.v1',
 };
 
 const $ = (id) => document.getElementById(id);
 const audio = $('audio');
 const entryView = $('entryView');
 const playerView = $('playerView');
-const playlistInput = $('playlistInput');
+const playlistSelect = $('playlistSelect');
+const refreshPlaylistsBtn = $('refreshPlaylistsBtn');
 const loadForm = $('loadForm');
 const loadBtn = $('loadBtn');
 const loadBtnLabel = $('loadBtnLabel');
@@ -54,17 +58,26 @@ const errorPanel = $('errorPanel');
 const errorText = $('errorText');
 const errorAccountBtn = $('errorAccountBtn');
 const errorRetryBtn = $('errorRetryBtn');
-const accountBtn = $('accountBtn');
-const accountLabel = $('accountLabel');
-const quitBtn = $('quitBtn');
-const stoppedScreen = $('stoppedScreen');
 const classifySettingsBtn = $('classifySettingsBtn');
+const mobileClassifyBtn = $('mobileClassifyBtn');
+const classifyPanel = $('classifyPanel');
+const nowPlaying = $('nowPlaying');
+const classifySettingsSlot = $('classifySettingsSlot');
+const changePlaylistBtn = $('changePlaylistBtn');
+const changePlaylistMenu = $('changePlaylistMenu');
+const changePlaylistList = $('changePlaylistList');
+const changePlaylistStatus = $('changePlaylistStatus');
+const changePlaylistRefreshBtn = $('changePlaylistRefreshBtn');
+const classifyPanelHead = document.querySelector('.classify-panel-head');
+const controlsEl = document.querySelector('.controls');
 const classifyList = $('classifyList');
 const classifyShortcutHint = $('classifyShortcutHint');
 const classifyFeedback = document.querySelector('.classify-feedback');
 const classifyStatusText = $('classifyStatusText');
 const classifyRetryBtn = $('classifyRetryBtn');
 const classifyModal = $('classifyModal');
+const classifyTitle = $('classifyTitle');
+const classifyModalDesc = document.querySelector('#classifyModal .modal-desc');
 const classifyForm = $('classifyForm');
 const loadTargetsBtn = $('loadTargetsBtn');
 const classifyCookieBtn = $('classifyCookieBtn');
@@ -73,6 +86,7 @@ const classifyModalNote = $('classifyModalNote');
 const addClassifyRowBtn = $('addClassifyRowBtn');
 const classifyCapacity = $('classifyCapacity');
 const saveClassifyBtn = $('saveClassifyBtn');
+const clearLocalDataBtn = $('clearLocalDataBtn');
 const cookieModal = $('cookieModal');
 const cookieForm = $('cookieForm');
 const cookieInput = $('cookieInput');
@@ -104,6 +118,31 @@ function saveSetting(key, value) {
   } catch {}
 }
 
+function removeSetting(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {}
+}
+
+function getQQCookie() {
+  return loadSetting(STORE.qqCookie, '').trim();
+}
+
+function qqApiHeaders(extra = {}) {
+  const headers = { ...extra };
+  const cookie = getQQCookie();
+  if (cookie) headers['X-QQ-Cookie'] = cookie;
+  return headers;
+}
+
+function clearAudioBlobCache() {
+  for (const entry of state.audioBlobCache.values()) {
+    if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl);
+  }
+  state.audioBlobCache.clear();
+  state.objectUrl = null;
+}
+
 const savedMode = loadSetting(STORE.mode, 'thirty');
 const savedLength = Number(loadSetting(STORE.climaxLength, '20'));
 const savedVolume = Number(loadSetting(STORE.volume, '80'));
@@ -121,11 +160,13 @@ const state = {
   error: null,
   clip: null,
   view: 'entry',
-  hasCookie: false,
-  shuttingDown: false,
+  hasCookie: Boolean(loadSetting(STORE.qqCookie, '')),
+  cookieVersion: 0,
+  audioBlobCache: new Map(),
   busyLoad: false,
   lastLoadFailed: false,
   lastPlaylistInput: '',
+  accountPlaylists: { items: [], loading: false, loaded: false, error: '', authError: false, generation: 0, abortController: null, favoritesAvailable: true },
   playToken: 0,
   playAbort: null,
   rafId: 0,
@@ -221,16 +262,182 @@ function setEntryHint(text, kind = '') {
 }
 
 function setEntryLoading(loading) {
-  loadBtn.disabled = loading;
-  playlistInput.disabled = loading;
   loadBtn.classList.toggle('loading', loading);
-  loadBtnLabel.textContent = loading ? '读取中…' : '读取歌单';
+  renderAccountPlaylistPicker();
+}
+
+function accountPlaylistLabel(item) {
+  const source = item.source === 'favorite' ? '收藏 · ' : '';
+  const count = Number.isFinite(Number(item.songCount)) && item.songCount !== null ? `（${Number(item.songCount)} 首）` : '';
+  return `${source}${item.name}${count}`;
+}
+
+function renderChangePlaylistMenu() {
+  const picker = state.accountPlaylists;
+  changePlaylistList.replaceChildren();
+  for (const item of picker.items) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'change-playlist-item';
+    btn.setAttribute('role', 'option');
+    const current = item.value === state.lastPlaylistInput;
+    btn.classList.toggle('current', current);
+    btn.setAttribute('aria-selected', String(current));
+    const name = document.createElement('span');
+    name.textContent = `${item.source === 'favorite' ? '收藏 · ' : ''}${item.name}`;
+    const meta = document.createElement('small');
+    meta.textContent = current ? '当前' : Number.isFinite(Number(item.songCount)) && item.songCount !== null ? `${Number(item.songCount)} 首` : '';
+    btn.append(name, meta);
+    btn.addEventListener('click', () => {
+      setChangePlaylistOpen(false);
+      if (!current) void loadPlaylist(item.value, { stayInPlayer: true });
+    });
+    changePlaylistList.append(btn);
+  }
+  changePlaylistStatus.textContent = !state.hasCookie
+    ? '请先填入 Cookie'
+    : picker.loading
+      ? '正在读取账号歌单…'
+      : picker.error
+        ? picker.error
+        : picker.loaded && !picker.items.length
+          ? '没有可读取的歌单'
+          : picker.items.length && !picker.favoritesAvailable
+            ? '收藏歌单暂时没读到，可点刷新重试'
+            : '';
+  changePlaylistRefreshBtn.disabled = picker.loading || state.busyLoad;
+  changePlaylistRefreshBtn.textContent = picker.loading ? '刷新中…' : '刷新';
+}
+
+function setChangePlaylistOpen(open) {
+  changePlaylistMenu.hidden = !open;
+  changePlaylistBtn.setAttribute('aria-expanded', String(Boolean(open)));
+  if (open) renderChangePlaylistMenu();
+}
+
+function renderAccountPlaylistPicker() {
+  const picker = state.accountPlaylists;
+  const selected = playlistSelect.value || loadSetting(STORE.lastPlaylistTid, '');
+  playlistSelect.replaceChildren();
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  if (!state.hasCookie) placeholder.textContent = '请先填入 Cookie';
+  else if (picker.loading) placeholder.textContent = '正在读取账号歌单…';
+  else if (picker.error) placeholder.textContent = '歌单列表读取失败';
+  else if (picker.loaded && !picker.items.length) placeholder.textContent = '没有可读取的歌单';
+  else placeholder.textContent = '请选择歌单';
+  playlistSelect.append(placeholder);
+  for (const item of picker.items) {
+    const option = document.createElement('option');
+    option.value = item.value;
+    option.textContent = accountPlaylistLabel(item);
+    playlistSelect.append(option);
+  }
+  if (selected && picker.items.some((item) => item.value === selected)) playlistSelect.value = selected;
+  else if (picker.items.length === 1) playlistSelect.value = picker.items[0].value;
+
+  playlistSelect.disabled = !state.hasCookie || picker.loading || state.busyLoad || !picker.items.length;
+  refreshPlaylistsBtn.disabled = picker.loading || state.busyLoad;
+  refreshPlaylistsBtn.textContent = picker.loading ? '刷新中…' : '刷新列表';
+  loadBtn.disabled = state.busyLoad || picker.loading;
+  loadBtnLabel.textContent = state.busyLoad
+    ? '读取中…'
+    : !state.hasCookie
+      ? '填入 Cookie'
+      : picker.authError
+        ? '更新 Cookie'
+        : picker.error
+          ? '重新读取列表'
+        : picker.loaded && !picker.items.length
+          ? '刷新歌单列表'
+          : '读取歌单';
+  renderChangePlaylistMenu();
+}
+
+function resetAccountPlaylistPicker({ clearSelection = false } = {}) {
+  const picker = state.accountPlaylists;
+  picker.generation += 1;
+  if (picker.abortController) picker.abortController.abort();
+  picker.abortController = null;
+  picker.items = [];
+  picker.loading = false;
+  picker.loaded = false;
+  picker.error = '';
+  picker.authError = false;
+  picker.favoritesAvailable = true;
+  if (clearSelection) removeSetting(STORE.lastPlaylistTid);
+  renderAccountPlaylistPicker();
+  if (!state.hasCookie) setEntryHint('填入 Cookie 后，这里会自动显示你的自建歌单、「我喜欢」和收藏歌单。', '');
+}
+
+async function refreshAccountPlaylists({ preferredValue = '' } = {}) {
+  const picker = state.accountPlaylists;
+  if (!state.hasCookie || !getQQCookie()) {
+    resetAccountPlaylistPicker();
+    return [];
+  }
+  const generation = ++picker.generation;
+  const cookieVersion = state.cookieVersion;
+  const cookie = getQQCookie();
+  if (picker.abortController) picker.abortController.abort();
+  const controller = new AbortController();
+  picker.abortController = controller;
+  picker.loading = true;
+  picker.error = '';
+  picker.authError = false;
+  renderAccountPlaylistPicker();
+  setEntryHint('正在读取你的账号歌单…', 'loading');
+  try {
+    let res;
+    try {
+      res = await fetch('/api/account/playlists', { headers: qqApiHeaders(), signal: controller.signal });
+    } catch (err) {
+      if (err?.name === 'AbortError') return [];
+      throw new AppError('LOCAL_SERVICE', '连接本地服务失败，请确认本地服务仍在运行后点“刷新列表”重试。');
+    }
+    if (!res.ok) throw await toAppError(res);
+    const data = await res.json();
+    if (generation !== picker.generation || cookieVersion !== state.cookieVersion || cookie !== getQQCookie()) return [];
+    picker.items = Array.isArray(data?.playlists)
+      ? data.playlists.filter((item) => item && typeof item.value === 'string' && item.value && typeof item.name === 'string' && item.name)
+      : [];
+    picker.favoritesAvailable = data?.favoritesAvailable !== false;
+    picker.loaded = true;
+    picker.loading = false;
+    picker.abortController = null;
+    const preferred = preferredValue || state.lastPlaylistInput || loadSetting(STORE.lastPlaylistTid, '');
+    if (preferred && picker.items.some((item) => item.value === preferred)) {
+      playlistSelect.value = preferred;
+      saveSetting(STORE.lastPlaylistTid, preferred);
+    }
+    renderAccountPlaylistPicker();
+    if (!picker.items.length) {
+      setEntryHint('账号里没有可读取的歌单。请先在 QQ 音乐创建歌单或收藏歌曲，再点“刷新列表”。', 'error');
+    } else if (!picker.favoritesAvailable) {
+      setEntryHint(`已读取 ${picker.items.length} 个歌单；收藏歌单暂时没读到，可稍后刷新列表。`, 'success');
+    } else {
+      setEntryHint(`已读取 ${picker.items.length} 个账号歌单，选择后点“读取歌单”开始预览。`, 'success');
+    }
+    return picker.items;
+  } catch (err) {
+    if (generation !== picker.generation || cookieVersion !== state.cookieVersion || cookie !== getQQCookie()) return [];
+    picker.items = [];
+    picker.loaded = false;
+    picker.loading = false;
+    picker.abortController = null;
+    picker.error = err?.message || '读取账号歌单失败，请稍后重试。';
+    picker.authError = ['COOKIE_REQUIRED', 'COOKIE_INCOMPLETE', 'QQ_LOGIN_INVALID', 'QQ_AUTH_FAILED'].includes(err?.code);
+    renderAccountPlaylistPicker();
+    setEntryHint(picker.authError
+      ? `${picker.error} 请点下方“更新 Cookie”，或点“刷新列表”重试。`
+      : `${picker.error} 可点“刷新列表”重试。`, 'error');
+    return [];
+  }
 }
 
 function updateAccountUI() {
-  accountBtn.classList.toggle('connected', state.hasCookie);
-  accountLabel.textContent = state.hasCookie ? '已填入 Cookie' : '填入 Cookie';
-  accountBtn.title = state.hasCookie ? 'Cookie 已填入并保存在本机内存，点击可更新或清除；30 秒预览的完整音频与快捷分类都会使用它' : '填入 QQ 音乐 Cookie，解锁更多歌曲的预览音频与快捷分类写入';
+  classifyCookieBtn.textContent = state.hasCookie ? '更新 / 清除 Cookie' : '填入 Cookie';
+  renderAccountPlaylistPicker();
   updateClassifyUI();
 }
 
@@ -242,12 +449,6 @@ function normalizeHotkeyCode(code) {
   if (/^Numpad[0-9]$/.test(code)) return `Digit${code.slice(-1)}`;
   if (/^(Digit[0-9]|Key[A-Z])$/.test(code)) return code;
   return '';
-}
-
-function isTextEntryTarget(target) {
-  if (!(target instanceof HTMLElement) || target.closest('[hidden]')) return false;
-  if (target instanceof HTMLTextAreaElement || target.isContentEditable) return true;
-  return target instanceof HTMLInputElement && target.type !== 'range';
 }
 
 function hotkeyLabel(code) {
@@ -263,6 +464,162 @@ function nextAvailableHotkey(usedCodes) {
 
 function classifyTarget(targetId) {
   return state.classify.targets.find((target) => target.id === String(targetId)) || null;
+}
+
+function makeLocalId(prefix) {
+  const random = window.crypto?.randomUUID ? window.crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  return `${prefix}-${Date.now().toString(36)}-${random}`;
+}
+
+function normalizeLocalTarget(value) {
+  if (!value || typeof value !== 'object') return null;
+  const id = typeof value.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value.id) ? value.id : makeLocalId('t');
+  const tid = String(value.tid || '').trim();
+  const dirId = Number(value.dirId);
+  const name = String(value.name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const hotkey = normalizeHotkeyCode(value.hotkey);
+  if (!/^\d+$/.test(tid) || !Number.isInteger(dirId) || dirId <= 0 || dirId >= 200 || !name || !hotkey || hotkey === 'KeyM') return null;
+  return {
+    id, tid, dirId, name, hotkey,
+    songCount: value.songCount === null || value.songCount === undefined || !Number.isFinite(Number(value.songCount)) ? null : Math.max(0, Number(value.songCount)),
+    assignedCount: 0, pendingCount: 0, failedCount: 0, hotkeyLabel: hotkeyLabel(hotkey),
+  };
+}
+
+function normalizeLocalAssignment(value) {
+  if (!value || typeof value !== 'object') return null;
+  const target = normalizeLocalTarget({ ...value.target, id: value.targetId, hotkey: 'Digit1' });
+  const item = {
+    id: String(value.id || '').slice(0, 80),
+    targetId: String(value.targetId || '').slice(0, 80),
+    mid: String(value.mid || '').slice(0, 64),
+    mediaMid: String(value.mediaMid || value.mid || '').slice(0, 64),
+    songId: Number(value.songId),
+    name: String(value.name || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+    artists: String(value.artists || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+    target: target ? { tid: target.tid, dirId: target.dirId, name: target.name } : null,
+    status: ['pending', 'success', 'failed'].includes(value.status) ? value.status : 'failed',
+    error: value.error ? String(value.error).slice(0, 500) : null,
+    errorCode: value.errorCode ? String(value.errorCode).slice(0, 80) : null,
+    changed: typeof value.changed === 'boolean' ? value.changed : null,
+    attempts: Math.max(1, Number(value.attempts) || 1),
+    createdAt: Number(value.createdAt) || Date.now(),
+    updatedAt: Number(value.updatedAt) || Date.now(),
+  };
+  if (!item.id || !item.targetId || !item.mid || !Number.isSafeInteger(item.songId) || item.songId <= 0 || !item.target) return null;
+  return item;
+}
+
+function refreshLocalClassifyCounts() {
+  state.classify.configured = state.classify.targets.length > 0;
+  state.classify.pending = state.classify.assignments.filter((entry) => entry.status === 'pending').length;
+  for (const target of state.classify.targets) {
+    const relevant = state.classify.assignments.filter((entry) => entry.targetId === target.id && entry.target.tid === target.tid);
+    target.assignedCount = new Set(relevant.filter((entry) => entry.status === 'success').map((entry) => entry.mid)).size;
+    target.pendingCount = relevant.filter((entry) => entry.status === 'pending').length;
+    target.failedCount = relevant.filter((entry) => entry.status === 'failed').length;
+    target.hotkeyLabel = hotkeyLabel(target.hotkey);
+  }
+}
+
+function persistLocalClassifyState() {
+  // Keep enough history for de-duplication and counts without letting
+  // localStorage grow forever. Failed/pending records are never pruned here.
+  if (state.classify.assignments.length > 3000) {
+    const keep = [];
+    let successKept = 0;
+    for (const entry of [...state.classify.assignments].reverse()) {
+      if (entry.status === 'success') {
+        successKept += 1;
+        if (successKept > 2000) continue;
+      }
+      keep.push(entry);
+    }
+    state.classify.assignments = keep.reverse();
+  }
+  refreshLocalClassifyCounts();
+  saveSetting(STORE.classify, JSON.stringify({
+    version: 3,
+    targets: state.classify.targets.map(({ id, tid, dirId, name, songCount, hotkey }) => ({ id, tid, dirId, name, songCount, hotkey })),
+    assignments: state.classify.assignments,
+  }));
+}
+
+function loadLocalClassifyState() {
+  let parsed = null;
+  try { parsed = JSON.parse(loadSetting(STORE.classify, '') || 'null'); } catch {}
+  const targets = [];
+  const usedHotkeys = new Set();
+  const usedTids = new Set();
+  for (const value of Array.isArray(parsed?.targets) ? parsed.targets : []) {
+    if (targets.length >= MAX_CLASSIFY_TARGETS) break;
+    const target = normalizeLocalTarget(value);
+    if (!target || usedHotkeys.has(target.hotkey) || usedTids.has(target.tid)) continue;
+    usedHotkeys.add(target.hotkey);
+    usedTids.add(target.tid);
+    targets.push(target);
+  }
+  const assignments = (Array.isArray(parsed?.assignments) ? parsed.assignments : [])
+    .map(normalizeLocalAssignment)
+    .filter(Boolean);
+  let interrupted = false;
+  for (const entry of assignments) {
+    if (entry.status === 'pending') {
+      entry.status = 'failed';
+      entry.errorCode = 'INTERRUPTED';
+      entry.error = '页面刷新或关闭时写入尚未完成，结果未知。请先在 QQ 音乐核对，再决定是否重试。';
+      entry.updatedAt = Date.now();
+      interrupted = true;
+    }
+  }
+  state.classify.loaded = true;
+  state.classify.targets = targets;
+  state.classify.assignments = assignments;
+  state.classify.tileSignature = '';
+  refreshLocalClassifyCounts();
+  if (interrupted) persistLocalClassifyState();
+}
+
+let classifyWriteChain = Promise.resolve();
+
+async function processClassifyWrite(entry) {
+  try {
+    if (!getQQCookie()) throw new AppError('COOKIE_REQUIRED', '当前浏览器没有 QQ Cookie，请重新填入后重试。');
+    let res;
+    try {
+      res = await fetch('/api/classify/assign', {
+        method: 'POST',
+        headers: qqApiHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          target: entry.target,
+          track: { mid: entry.mid, mediaMid: entry.mediaMid, songId: entry.songId, name: entry.name, artists: entry.artists },
+        }),
+      });
+    } catch {
+      throw new AppError('LOCAL_SERVICE', '连接本地服务失败，请确认本地服务仍在运行后重试。');
+    }
+    if (!res.ok) throw await toAppError(res);
+    const data = await res.json();
+    entry.status = 'success';
+    entry.changed = typeof data.changed === 'boolean' ? data.changed : null;
+    entry.error = null;
+    entry.errorCode = null;
+    showToast(`已加入「${entry.target.name}」 · ${entry.name}`);
+  } catch (err) {
+    entry.status = 'failed';
+    entry.errorCode = err?.code || 'WRITE_FAILED';
+    entry.error = err?.message || '写入歌单失败。';
+    showToast(`归类到「${entry.target.name}」失败，可在快捷分类卡片点「重试」`);
+  }
+  entry.updatedAt = Date.now();
+  persistLocalClassifyState();
+  updateRowTags();
+  updateClassifyUI();
+}
+
+function enqueueClassifyWrite(entry) {
+  classifyWriteChain = classifyWriteChain.then(() => processClassifyWrite(entry)).catch(() => {});
+  return classifyWriteChain;
 }
 
 function scheduleClassifyFit() {
@@ -284,6 +641,14 @@ function fitClassifyTiles() {
   const count = tiles.length;
   const gap = count <= 3 ? 12 : count === 4 ? 10 : count === 5 ? 8 : 6;
   const stacked = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 1023px)').matches;
+  const mobileDock = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 820px)').matches;
+  if (mobileDock) {
+    classifyList.style.setProperty('--classify-gap', '8px');
+    classifyList.style.removeProperty('--classify-tile-size');
+    classifyList.style.removeProperty('--classify-tile-width');
+    workspaceEl.style.removeProperty('--classify-col-width');
+    return;
+  }
   classifyList.style.setProperty('--classify-gap', `${gap}px`);
   const cs = getComputedStyle(classifyList);
   const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
@@ -331,6 +696,11 @@ function updateClassifyShortcutHint() {
   classifyShortcutHint.replaceChildren(...nodes);
 }
 
+function setMobileClassifyOpen(open) {
+  playerView.classList.toggle('classify-open', Boolean(open));
+  mobileClassifyBtn.setAttribute('aria-expanded', String(Boolean(open)));
+}
+
 function renderClassifyTiles() {
   const targets = state.classify.targets;
   const signature = JSON.stringify([state.hasCookie, targets.map((target) => [target.id, target.name, target.hotkey, target.assignedCount, target.pendingCount])]);
@@ -375,7 +745,7 @@ function renderClassifyTiles() {
     countEl.append(document.createTextNode('已加 '), Object.assign(document.createElement('strong'), { textContent: String(count) }), document.createTextNode(' 首'));
     caption.append(name, countEl);
     button.append(glyph, key, caption);
-    button.addEventListener('click', () => void classifyCurrent(target.id));
+    button.addEventListener('click', () => { setMobileClassifyOpen(false); void classifyCurrent(target.id); });
     fragment.append(button);
   });
   classifyList.replaceChildren(fragment);
@@ -433,10 +803,10 @@ function updateClassifyUI() {
       tone = 'error';
       text = `写入失败：${state.classify.submitError}`;
     } else if (!state.hasCookie) {
-      text = state.classify.configured ? 'Cookie 只在本次内存中，重新填入后预览与归类才能写入 QQ 音乐' : '填入 Cookie 并设置目标歌单，预览时按快捷键即可归类';
+      text = state.classify.configured ? '当前浏览器还没有 Cookie，填入 Cookie 后预览与归类才能写入 QQ 音乐' : '填入 Cookie 并设置目标歌单，预览时点按目标即可归类';
       tone = state.classify.configured ? 'pending' : '';
     } else if (!state.classify.configured) {
-      text = '还没有目标歌单，请点右上角「设置」添加歌单并自定义快捷键';
+      text = '还没有目标歌单，请点分类区「设置」添加歌单并自定义快捷键';
     } else {
       const success = [...relevant].reverse().find((entry) => entry.status === 'success');
       if (success) {
@@ -456,40 +826,15 @@ function updateClassifyUI() {
   else delete classifyRetryBtn.dataset.id;
 }
 
-function applyClassifyState(data, { notify = true } = {}) {
-  if (!data || !Array.isArray(data.targets)) return;
-  const firstLoad = !state.classify.loaded;
-  state.classify.loaded = true;
-  state.classify.configured = Boolean(data.configured);
-  state.classify.targets = data.targets;
-  state.classify.assignments = Array.isArray(data.assignments) ? data.assignments : [];
-  state.classify.pending = Number(data.pending) || 0;
-  if (firstLoad) {
-    for (const entry of state.classify.assignments) {
-      if (entry.status !== 'pending') state.classify.notified.set(entry.id, entry.status);
-    }
-  } else if (notify) {
-    for (const entry of state.classify.assignments) {
-      if (entry.status === 'pending') {
-        state.classify.notified.delete(entry.id);
-        continue;
-      }
-      if (state.classify.notified.get(entry.id) === entry.status) continue;
-      state.classify.notified.set(entry.id, entry.status);
-      if (entry.status === 'success') showToast(`已加入「${entry.target.name}」 · ${entry.name}`);
-      else if (entry.status === 'failed') showToast(`归类到「${entry.target.name}」失败，可在快捷分类卡片点「重试」`);
-    }
-  }
+
+function applyClassifyState() {
+  refreshLocalClassifyCounts();
   updateRowTags();
   updateClassifyUI();
 }
 
-async function refreshClassifyState(options = {}) {
-  try {
-    const res = await fetch('/api/classify/state');
-    if (!res.ok) return;
-    applyClassifyState(await res.json(), options);
-  } catch {}
+function refreshClassifyState() {
+  applyClassifyState();
 }
 
 function advanceAfterClassification() {
@@ -510,77 +855,81 @@ async function classifyCurrent(targetId) {
     return;
   }
   if (!state.hasCookie) {
-    showToast('写入 QQ 音乐前请先填入已登录的 Cookie');
+    showToast('写入 QQ 音乐前请先填入 Cookie');
     openCookieModal();
     return;
   }
   const track = currentTrack();
   if (!track) return;
+  if (!track.songId) {
+    showToast('QQ 音乐没有提供这首歌的数字歌曲 ID，无法写入歌单');
+    return;
+  }
   const label = target.hotkeyLabel || hotkeyLabel(target.hotkey);
   state.classify.submitError = '';
+  const previous = [...state.classify.assignments].reverse().find((entry) => entry.targetId === target.id && entry.mid === track.mid && entry.target.tid === target.tid);
+  if (previous && (previous.status === 'pending' || previous.status === 'success')) {
+    showToast(previous.status === 'success' ? `「${track.name}」已经在「${target.name}」中了` : `「${track.name}」正在写入「${target.name}」…`);
+    advanceAfterClassification();
+    return;
+  }
+  let entry;
+  if (previous?.status === 'failed') {
+    entry = previous;
+    entry.status = 'pending';
+    entry.error = null;
+    entry.errorCode = null;
+    entry.attempts += 1;
+    entry.updatedAt = Date.now();
+    entry.mediaMid = track.mediaMid || track.mid;
+    entry.songId = track.songId;
+    entry.name = track.name;
+    entry.artists = track.artists;
+    entry.target = { tid: target.tid, dirId: target.dirId, name: target.name };
+  } else {
+    entry = {
+      id: makeLocalId('a'), targetId: target.id, mid: track.mid, mediaMid: track.mediaMid || track.mid,
+      songId: track.songId, name: track.name, artists: track.artists,
+      target: { tid: target.tid, dirId: target.dirId, name: target.name },
+      status: 'pending', error: null, errorCode: null, changed: null,
+      attempts: 1, createdAt: Date.now(), updatedAt: Date.now(),
+    };
+    state.classify.assignments.push(entry);
+  }
+  persistLocalClassifyState();
+  updateRowTags();
+  updateClassifyUI();
   const advanced = advanceAfterClassification();
   showToast(`快捷键 ${label} → 归类到「${target.name}」${advanced ? ' · 已切到下一首' : ' · 正在提交'}`);
-  try {
-    let res;
-    try {
-      res = await fetch('/api/classify/assign', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetId: target.id, mid: track.mid }),
-      });
-    } catch {
-      throw new AppError('LOCAL_SERVER', '连接本机服务失败，请确认服务仍在运行。');
-    }
-    if (!res.ok) throw await toAppError(res);
-    const data = await res.json();
-    if (!data.deduplicated && data.assignment?.id) state.classify.notified.delete(data.assignment.id);
-    if (data.deduplicated) {
-      if (data.assignment?.status === 'success') showToast(`「${track.name}」已经在「${target.name}」中了`);
-      else showToast(`「${track.name}」正在写入「${target.name}」…`);
-    }
-    await refreshClassifyState();
-  } catch (err) {
-    const message = err?.message || '归类写入失败，请重试。';
-    state.classify.submitError = message;
-    showToast(`写入失败：${message}`);
-    updateClassifyUI();
-    await refreshClassifyState({ notify: false });
-  }
+  void enqueueClassifyWrite(entry);
 }
 
 async function retryClassifyTask() {
   const id = classifyRetryBtn.dataset.id;
   if (!id) return;
   if (!state.hasCookie) {
-    showToast('请先重新填入已登录的 QQ 音乐 Cookie');
+    showToast('请先更新 QQ 音乐 Cookie');
     openCookieModal();
     return;
   }
-  state.classify.submitError = '';
-  classifyRetryBtn.disabled = true;
-  try {
-    let res;
-    try {
-      res = await fetch('/api/classify/retry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-    } catch {
-      throw new AppError('LOCAL_SERVER', '连接本机服务失败，请确认服务仍在运行。');
-    }
-    if (!res.ok) throw await toAppError(res);
-    const data = await res.json();
-    if (!data.deduplicated && data.assignment?.id) state.classify.notified.delete(data.assignment.id);
-    showToast('已重新提交，正在写入 QQ 音乐歌单…');
-    await refreshClassifyState();
-  } catch (err) {
-    state.classify.submitError = err?.message || '重试失败，请稍后再试。';
-    showToast(`重试失败：${state.classify.submitError}`);
-    updateClassifyUI();
-  } finally {
-    classifyRetryBtn.disabled = false;
+  const entry = state.classify.assignments.find((item) => item.id === id);
+  if (!entry) return;
+  const target = classifyTarget(entry.targetId);
+  if (!target || target.tid !== entry.target.tid) {
+    showToast('目标歌单已经更换或移除，请重新按快捷键分类当前歌曲');
+    return;
   }
+  if (entry.status === 'pending' || entry.status === 'success') return;
+  state.classify.submitError = '';
+  entry.status = 'pending';
+  entry.error = null;
+  entry.errorCode = null;
+  entry.attempts += 1;
+  entry.updatedAt = Date.now();
+  persistLocalClassifyState();
+  updateClassifyUI();
+  showToast('已重新提交，正在写入 QQ 音乐歌单…');
+  void enqueueClassifyWrite(entry);
 }
 
 function setClassifyNote(text, ok = false) {
@@ -602,7 +951,19 @@ function updateSaveClassifyState() {
   classifyCapacity.textContent = drafts.length ? `${drafts.length} / ${MAX_CLASSIFY_TARGETS} 个歌单` : '';
 }
 
+function updateClassifySettingsCopy() {
+  const mobile = window.matchMedia('(max-width: 820px)').matches;
+  classifyTitle.textContent = mobile ? '分类歌单' : '目标歌单与快捷键';
+  classifyModalDesc.textContent = mobile
+    ? '选择最多 6 个分类歌单。播放时点“分类”，再点列表里的歌单，当前歌曲就会写入那里并自动下一首。'
+    : '选择最多 6 个分类歌单，并为每个歌单设置快捷键。点快捷键按钮后按一个字母或数字即可修改；M 已用于切换播放模式，不能占用。';
+  saveClassifyBtn.textContent = mobile ? '保存分类歌单' : '保存歌单与快捷键';
+  classifySettingsBtn.title = mobile ? '设置分类歌单' : '设置目标歌单与快捷键';
+  classifySettingsBtn.setAttribute('aria-label', classifySettingsBtn.title);
+}
+
 function renderClassifyEditor() {
+  updateClassifySettingsCopy();
   const drafts = state.classify.drafts;
   const options = state.classify.options;
   const hasOptions = options.length > 0;
@@ -621,7 +982,7 @@ function renderClassifyEditor() {
     select.dataset.index = String(index);
     select.disabled = !hasOptions || state.classify.modalLoading;
     select.setAttribute('aria-label', `第 ${index + 1} 个目标的 QQ 音乐歌单`);
-    select.append(new Option(hasOptions ? '选择目标歌单…' : '请先填入 Cookie 并读取歌单', ''));
+    select.append(new Option(hasOptions ? '选择目标歌单…' : '请先填入 Cookie并读取歌单', ''));
     if (hasOptions) {
       for (const playlist of options) {
         const suffix = playlist.songCount !== null && playlist.songCount !== undefined ? ` · ${playlist.songCount} 首` : '';
@@ -661,6 +1022,31 @@ function renderClassifyEditor() {
     capture.setAttribute('aria-label', capturing ? `正在修改第 ${index + 1} 个歌单的快捷键，请按键` : `第 ${index + 1} 个歌单的加入快捷键是 ${hotkeyLabel(draft.hotkey) || '未设置'}，点击修改`);
     capture.addEventListener('click', () => {
       if (state.classify.modalLoading || !state.classify.options.length) return;
+      const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+      if (coarsePointer) {
+        const entered = window.prompt(`输入第 ${index + 1} 个歌单的快捷键（单个字母或数字，M 除外）`, hotkeyLabel(draft.hotkey));
+        if (entered === null) return;
+        const value = entered.trim().toUpperCase();
+        const code = /^[0-9]$/.test(value) ? `Digit${value}` : /^[A-Z]$/.test(value) ? `Key${value}` : '';
+        if (!code) {
+          setClassifyNote('请输入单个字母或数字作为加入快捷键。');
+          return;
+        }
+        if (code === 'KeyM') {
+          setClassifyNote('M 已用于切换播放模式，请换一个键。');
+          return;
+        }
+        const duplicate = drafts.findIndex((item, itemIndex) => itemIndex !== index && normalizeHotkeyCode(item.hotkey) === code);
+        if (duplicate >= 0) {
+          setClassifyNote(`快捷键 ${hotkeyLabel(code)} 已用于第 ${duplicate + 1} 个歌单，请换一个。`);
+          return;
+        }
+        draft.hotkey = code;
+        state.classify.capturingIndex = -1;
+        renderClassifyEditor();
+        setClassifyNote(`已将第 ${index + 1} 个歌单的快捷键设为 ${hotkeyLabel(code)}，保存后生效。`, true);
+        return;
+      }
       state.classify.capturingIndex = index;
       renderClassifyEditor();
       setClassifyNote(`正在修改第 ${index + 1} 个歌单的快捷键：请按一个字母或数字，Esc 取消。`, true);
@@ -758,7 +1144,7 @@ function addOneClassifyTarget() {
 async function loadClassifyTargets() {
   if (state.classify.modalLoading) return;
   if (!state.hasCookie) {
-    setClassifyNote('请先填入已登录的 QQ 音乐 Cookie，再读取你的歌单。');
+    setClassifyNote('请先填入 Cookie QQ 音乐，再读取你的歌单。');
     renderClassifyEditor();
     return;
   }
@@ -770,9 +1156,9 @@ async function loadClassifyTargets() {
   try {
     let res;
     try {
-      res = await fetch('/api/classify/targets');
+      res = await fetch('/api/classify/targets', { headers: qqApiHeaders() });
     } catch {
-      throw new AppError('LOCAL_SERVER', '连接本机服务失败，请确认服务仍在运行。');
+      throw new AppError('LOCAL_SERVICE', '连接本地服务失败，请确认本地服务仍在运行后重试。');
     }
     if (!res.ok) throw await toAppError(res);
     const data = await res.json();
@@ -813,7 +1199,7 @@ async function openClassifyModal() {
   if (!state.hasCookie) {
     loadTargetsBtn.disabled = true;
     renderClassifyEditor();
-    setClassifyNote('请先填入已登录的 QQ 音乐 Cookie。这个 Cookie 用于读取你的自建歌单并执行写入。');
+    setClassifyNote('请先填入 Cookie QQ 音乐。登录 Cookie 用于读取你的自建歌单并执行写入。');
     window.requestAnimationFrame(() => classifyCookieBtn.focus());
     return;
   }
@@ -837,7 +1223,7 @@ async function saveClassifyTargets(event) {
   if (state.classify.modalLoading) return;
   const drafts = state.classify.drafts;
   if (!state.classify.options.length) {
-    setClassifyNote('请先填入 Cookie 并读取歌单，再选择目标。');
+    setClassifyNote('请先填入 Cookie并读取歌单，再选择目标。');
     return;
   }
   if (!drafts.length || drafts.length > MAX_CLASSIFY_TARGETS) {
@@ -861,27 +1247,34 @@ async function saveClassifyTargets(event) {
     setClassifyNote('同一个 QQ 音乐歌单只能绑定一次，请为重复行换一个歌单。');
     return;
   }
+  if (state.classify.pending > 0) {
+    setClassifyNote('还有歌曲正在写入，请等待完成后再修改目标歌单或快捷键。');
+    return;
+  }
   state.classify.capturingIndex = -1;
   state.classify.modalLoading = true;
   saveClassifyBtn.disabled = true;
   saveClassifyBtn.textContent = '保存中…';
   try {
-    let res;
-    try {
-      res = await fetch('/api/classify/config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targets: drafts.map((draft) => ({ id: draft.id || undefined, tid: draft.tid, hotkey: normalizeHotkeyCode(draft.hotkey) })) }),
+    const usedIds = new Set();
+    const saved = drafts.map((draft, index) => {
+      const playlist = state.classify.options.find((item) => item.tid === draft.tid);
+      if (!playlist) throw new AppError('TARGET_INVALID', '选择的歌单不在你本人创建的普通歌单中，请重新读取歌单列表。');
+      let id = draft.id && classifyTarget(draft.id) && !usedIds.has(draft.id) ? draft.id : makeLocalId('t');
+      while (usedIds.has(id)) id = makeLocalId('t');
+      usedIds.add(id);
+      return normalizeLocalTarget({
+        id, tid: playlist.tid, dirId: playlist.dirId, name: playlist.name,
+        songCount: playlist.songCount, hotkey: hotkeys[index],
       });
-    } catch {
-      throw new AppError('LOCAL_SERVER', '连接本机服务失败，请确认服务仍在运行。');
-    }
-    if (!res.ok) throw await toAppError(res);
-    const data = await res.json();
+    });
+    state.classify.targets = saved;
+    state.classify.tileSignature = '';
+    persistLocalClassifyState();
     state.classify.modalLoading = false;
-    applyClassifyState(data.state, { notify: false });
+    applyClassifyState();
     closeClassifyModal();
-    showToast(`已保存 ${data.state.targets.length} 个归类目标：预览时按快捷键即可实时归类`);
+    showToast(`已保存 ${saved.length} 个归类目标到当前浏览器：预览时按快捷键即可实时归类`);
   } catch (err) {
     setClassifyNote(err?.message || '保存失败，请稍后重试。');
     classifyForm.classList.remove('shake');
@@ -1197,10 +1590,9 @@ function startRaf() {
 }
 
 function revokeObjectUrl() {
-  if (state.objectUrl) {
-    URL.revokeObjectURL(state.objectUrl);
-    state.objectUrl = null;
-  }
+  // Blob URLs are owned by audioBlobCache and revoked on cache eviction or
+  // credential change; invalidating one playback attempt must not break reuse.
+  state.objectUrl = null;
 }
 
 function invalidatePlayback() {
@@ -1290,28 +1682,52 @@ function waitForMetadata(signal) {
   });
 }
 
-async function requestPlayback(mid, signal) {
+
+async function requestPlayback(track, signal) {
   let res;
   try {
-    res = await fetch(`/api/playback/${encodeURIComponent(mid)}`, { signal });
+    res = await fetch(`/api/playback/${encodeURIComponent(track.mid)}?mediaMid=${encodeURIComponent(track.mediaMid || track.mid)}`, {
+      signal,
+      headers: qqApiHeaders(),
+    });
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
-    throw new AppError('LOCAL_SERVER', '连接快听分类本地服务失败，请确认本地服务仍在运行，然后重试。');
+    throw new AppError('LOCAL_SERVICE', '连接本地服务失败，请确认本地服务仍在运行后重试。');
   }
   if (!res.ok) throw await toAppError(res);
   return res.json();
 }
 
-async function fetchAudioBlob(mid, signal) {
+async function fetchAudioBlob(track, signal) {
+  const key = `${state.cookieVersion}:${track.mid}:${track.mediaMid || track.mid}`;
+  const cached = state.audioBlobCache.get(key);
+  if (cached) {
+    state.audioBlobCache.delete(key);
+    state.audioBlobCache.set(key, cached);
+    return cached;
+  }
   let res;
   try {
-    res = await fetch(`/api/stream/${encodeURIComponent(mid)}`, { signal });
+    res = await fetch(`/api/stream/${encodeURIComponent(track.mid)}?mediaMid=${encodeURIComponent(track.mediaMid || track.mid)}`, {
+      signal,
+      headers: qqApiHeaders(),
+    });
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
-    throw new AppError('LOCAL_SERVER', '下载预览音频失败，与快听分类本地服务的连接中断，请重试。');
+    throw new AppError('LOCAL_SERVICE', '下载预览音频失败，与本地服务的连接中断，请重试。');
   }
   if (!res.ok) throw await toAppError(res);
-  return res.blob();
+  const blob = await res.blob();
+  if (signal.aborted) throw abortError();
+  const entry = { blob, objectUrl: URL.createObjectURL(blob) };
+  state.audioBlobCache.set(key, entry);
+  while (state.audioBlobCache.size > 3) {
+    const oldestKey = state.audioBlobCache.keys().next().value;
+    const oldest = state.audioBlobCache.get(oldestKey);
+    state.audioBlobCache.delete(oldestKey);
+    if (oldest?.objectUrl && oldest.objectUrl !== entry.objectUrl) URL.revokeObjectURL(oldest.objectUrl);
+  }
+  return entry;
 }
 
 function getAudioContext() {
@@ -1375,27 +1791,27 @@ async function playCurrent() {
     if (state.mode === 'thirty') {
       const end = Math.min(THIRTY_SECONDS, Math.max(0.1, track.duration || THIRTY_SECONDS));
       clip = { mode: 'thirty', start: 0, end };
-      await requestPlayback(track.mid, signal);
+      state.loadingText = '正在下载预览音频…';
+      updateTransportUI();
+      const audioEntry = await fetchAudioBlob(track, signal);
       if (!isCurrent(token, signal)) return;
-      srcUrl = `/api/stream/${encodeURIComponent(track.mid)}`;
+      srcUrl = audioEntry.objectUrl;
+      state.objectUrl = srcUrl;
     } else {
       const length = state.climaxLength;
       const cached = readAnalysis(track, length);
       let result = cached;
       if (cached) {
-        await requestPlayback(track.mid, signal);
+        const audioEntry = await fetchAudioBlob(track, signal);
         if (!isCurrent(token, signal)) return;
-        srcUrl = `/api/stream/${encodeURIComponent(track.mid)}`;
+        srcUrl = audioEntry.objectUrl;
+        state.objectUrl = srcUrl;
       } else {
         state.status = 'analyzing';
-        state.analysisText = '正在向 QQ 音乐获取音频…';
-        updateTransportUI();
-        await requestPlayback(track.mid, signal);
-        if (!isCurrent(token, signal)) return;
-
         state.analysisText = '正在下载完整音频，准备分析高潮…';
         updateTransportUI();
-        const blob = await fetchAudioBlob(track.mid, signal);
+        const audioEntry = await fetchAudioBlob(track, signal);
+        const blob = audioEntry.blob;
         if (!isCurrent(token, signal)) return;
 
         state.analysisText = '正在解码音频…';
@@ -1422,9 +1838,8 @@ async function playCurrent() {
         result = analyzeAudioBuffer(buffer, length);
         if (!isCurrent(token, signal)) return;
         writeAnalysis(track, length, result);
-        const objectUrl = URL.createObjectURL(blob);
-        state.objectUrl = objectUrl;
-        srcUrl = objectUrl;
+        state.objectUrl = audioEntry.objectUrl;
+        srcUrl = audioEntry.objectUrl;
       }
       const duration = Math.max(0, Number(track.duration) || result.duration || length);
       const maxStart = Math.max(0, duration - length);
@@ -1662,19 +2077,22 @@ function analyzeAudioBuffer(buffer, windowSeconds) {
 
 /* ------------------------------ playlist loading ------------------------------ */
 
-async function loadPlaylist(raw) {
+async function loadPlaylist(raw, { stayInPlayer = false } = {}) {
   if (state.busyLoad) return;
-  const value = String(raw ?? playlistInput.value).trim();
+  const value = String(raw ?? playlistSelect.value).trim();
   if (!value) {
     showEntryView();
-    setEntryHint('请先粘贴 QQ 音乐歌单链接或 ID。', 'error');
-    playlistInput.focus();
+    if (!state.hasCookie) openCookieModal();
+    else {
+      setEntryHint('请先从下拉框选择一个账号歌单。', 'error');
+      playlistSelect.focus();
+    }
     return;
   }
 
-  showEntryView();
+  if (!stayInPlayer) showEntryView();
   invalidatePlayback();
-  state.playlist = null;
+  if (!stayInPlayer) state.playlist = null;
   state.index = 0;
   state.status = 'empty';
   state.error = null;
@@ -1683,13 +2101,14 @@ async function loadPlaylist(raw) {
   state.busyLoad = true;
   setEntryLoading(true);
   setEntryHint('正在读取歌单，马上开始 30 秒快速预览…', 'loading');
+  if (stayInPlayer) showToast('正在读取歌单…');
 
   try {
     let res;
     try {
-      res = await fetch(`/api/playlist?url=${encodeURIComponent(value)}`);
+      res = await fetch(`/api/playlist?url=${encodeURIComponent(value)}`, { headers: qqApiHeaders() });
     } catch {
-      throw new AppError('LOCAL_SERVER', '连接快听分类本地服务失败，请确认本地服务仍在运行，然后重试。');
+      throw new AppError('LOCAL_SERVICE', '连接本地服务失败，请确认本地服务仍在运行后重试。');
     }
     if (!res.ok) throw await toAppError(res);
     const data = await res.json();
@@ -1702,6 +2121,7 @@ async function loadPlaylist(raw) {
     state.error = null;
     state.clip = null;
     state.lastPlaylistInput = value;
+    saveSetting(STORE.lastPlaylistTid, value);
     state.lastLoadFailed = false;
     setEntryHint('', '');
     renderPlaylist();
@@ -1713,9 +2133,14 @@ async function loadPlaylist(raw) {
     scrollActiveIntoView('auto');
   } catch (err) {
     state.lastLoadFailed = true;
-    state.status = 'empty';
-    showEntryView();
-    setEntryHint(err?.message || '读取歌单失败，请稍后重试。', 'error');
+    state.status = stayInPlayer && state.playlist ? 'ready' : 'empty';
+    if (stayInPlayer && state.playlist) {
+      updateTransportUI();
+      showToast(err?.message || '读取歌单失败，请稍后重试。');
+    } else {
+      showEntryView();
+      setEntryHint(err?.message || '读取歌单失败，请稍后重试。', 'error');
+    }
   } finally {
     state.busyLoad = false;
     setEntryLoading(false);
@@ -1724,17 +2149,10 @@ async function loadPlaylist(raw) {
 
 /* ------------------------------ account / cookie modal ------------------------------ */
 
-async function refreshSession() {
-  try {
-    const res = await fetch('/api/health');
-    if (!res.ok) throw new Error('health');
-    const data = await res.json();
-    state.hasCookie = Boolean(data.hasCookie);
-    updateAccountUI();
-  } catch {
-    accountLabel.textContent = '服务未连接';
-    accountBtn.classList.remove('connected');
-  }
+
+function refreshSession() {
+  state.hasCookie = Boolean(getQQCookie());
+  updateAccountUI();
 }
 
 function openCookieModal() {
@@ -1744,7 +2162,8 @@ function openCookieModal() {
   cookieNote.classList.remove('ok');
   cookieClearBtn.hidden = !state.hasCookie;
   cookieClearBtn.disabled = false;
-  cookieInput.placeholder = state.hasCookie ? '已保存在内存中。粘贴新的 Cookie 可替换' : 'uin=...; qqmusic_key=...; ...';
+  cookieSaveBtn.hidden = false;
+  cookieInput.placeholder = state.hasCookie ? '已保存在当前浏览器。粘贴新的 Cookie 可替换' : 'uin=...; qqmusic_key=...; ...';
   cookieModal.hidden = false;
   document.body.classList.add('modal-open');
   window.requestAnimationFrame(() => cookieInput.focus());
@@ -1770,99 +2189,80 @@ function shakeModal() {
 
 async function saveCookie(event) {
   event.preventDefault();
-  const value = cookieInput.value.trim();
+  const value = cookieInput.value.trim().replace(/^cookie:\s*/i, '');
   if (!value) {
-    cookieNote.textContent = state.hasCookie ? '内存中已有 Cookie。粘贴新的值可以替换它。' : '请先粘贴 Cookie 值。';
+    cookieNote.textContent = state.hasCookie ? '当前浏览器已有 Cookie。粘贴新的值可以替换它。' : '请先粘贴 Cookie 值。';
     cookieNote.classList.remove('ok');
     shakeModal();
     cookieInput.focus();
     return;
   }
-  cookieSaveBtn.disabled = true;
-  cookieSaveBtn.textContent = '保存中…';
-  try {
-    let res;
-    try {
-      res = await fetch('/api/cookie', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cookie: value }),
-      });
-    } catch {
-      throw new AppError('LOCAL_SERVER', '连接本机服务失败，请确认启动窗口仍在运行。');
-    }
-    if (!res.ok) throw await toAppError(res);
-    state.hasCookie = true;
-    updateAccountUI();
-    closeCookieModal();
-    showToast('账号已连接，Cookie 仅保存在本机内存');
-    afterCredentialsChanged();
-  } catch (err) {
-    cookieNote.textContent = err?.message || '保存失败，请重试。';
+  if (value.length > 16384 || /[\u0000-\u001f\u007f]/.test(value)) {
+    cookieNote.textContent = 'Cookie 格式不正确或太长，请重新复制完整 Cookie。';
     cookieNote.classList.remove('ok');
     shakeModal();
-  } finally {
-    cookieSaveBtn.disabled = false;
-    cookieSaveBtn.textContent = '保存';
+    return;
   }
+  saveSetting(STORE.qqCookie, value);
+  if (getQQCookie() !== value) {
+    cookieNote.textContent = '浏览器拒绝保存 Cookie，请检查隐私设置或可用空间。';
+    cookieNote.classList.remove('ok');
+    shakeModal();
+    return;
+  }
+  state.hasCookie = true;
+  state.cookieVersion += 1;
+  clearAudioBlobCache();
+  updateAccountUI();
+  closeCookieModal();
+  showToast('账号已连接，Cookie 只保存在当前浏览器');
+  afterCredentialsChanged();
 }
 
 async function clearCookie() {
-  cookieClearBtn.disabled = true;
-  cookieNote.classList.remove('ok');
-  try {
-    let res;
-    try {
-      res = await fetch('/api/cookie', { method: 'DELETE' });
-    } catch {
-      throw new AppError('LOCAL_SERVER', '连接本机服务失败，请确认启动窗口仍在运行。');
-    }
-    if (!res.ok) throw await toAppError(res);
-    state.hasCookie = false;
-    updateAccountUI();
-    if (state.status === 'error' && state.error?.code === 'NO_STREAM') {
-      state.error = { code: 'LOGIN_REQUIRED', message: 'QQ 音乐没有向匿名会话提供这首歌的音频。它可能需要登录，请点右上角“填入 Cookie”填入你的 QQ 音乐 Cookie 后重试。' };
-      updateTransportUI();
-    }
-    closeCookieModal();
-    showToast('已断开账号连接并清除本机内存中的 Cookie');
-  } catch (err) {
-    cookieNote.textContent = err?.message || '清除失败，请重试。';
-    cookieClearBtn.disabled = false;
+  removeSetting(STORE.qqCookie);
+  state.hasCookie = false;
+  state.cookieVersion += 1;
+  clearAudioBlobCache();
+  resetAccountPlaylistPicker();
+  updateAccountUI();
+  if (state.status === 'error' && state.error?.code === 'NO_STREAM') {
+    state.error = { code: 'LOGIN_REQUIRED', message: 'QQ 音乐没有向匿名会话提供这首歌的音频。它可能需要登录，请点下方“填入 Cookie”后重试。' };
+    updateTransportUI();
   }
+  closeCookieModal();
+  showToast('已清除当前浏览器保存的 QQ Cookie');
 }
 
 function afterCredentialsChanged() {
-  if (state.view === 'entry' && state.lastLoadFailed && !state.busyLoad) {
-    void loadPlaylist(playlistInput.value);
-  } else if (state.view === 'player' && state.status === 'error') {
+  void refreshAccountPlaylists();
+  if (state.view === 'player' && state.status === 'error') {
     void playCurrent();
   }
 }
 
-async function shutdownService() {
-  if (state.shuttingDown) return;
-  if (!window.confirm('退出快听分类本地服务？退出后需要重新启动才能继续预览与归类。')) return;
-  state.shuttingDown = true;
-  quitBtn.disabled = true;
-  try {
-    let res;
-    try {
-      res = await fetch('/api/shutdown', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-    } catch {
-      throw new AppError('LOCAL_SERVER', '连接本机服务失败，服务可能已经退出。');
-    }
-    if (!res.ok) throw await toAppError(res);
-    invalidatePlayback();
-    if (!cookieModal.hidden) closeCookieModal();
-    if (!classifyModal.hidden) closeClassifyModal();
-    stoppedScreen.hidden = false;
-    document.body.classList.add('modal-open');
-  } catch (err) {
-    state.shuttingDown = false;
-    quitBtn.disabled = false;
-    showToast(err?.message || '退出服务失败，请重试。');
-  }
+async function clearLocalData() {
+  if (!window.confirm('清除当前浏览器保存的 QQ Cookie、分类目标和分类记录？此操作不会删除 QQ 音乐歌单里的歌曲。')) return;
+  invalidatePlayback();
+  removeSetting(STORE.qqCookie);
+  removeSetting(STORE.classify);
+  state.hasCookie = false;
+  state.cookieVersion += 1;
+  clearAudioBlobCache();
+  state.classify.targets = [];
+  state.classify.assignments = [];
+  state.classify.options = [];
+  state.classify.drafts = [];
+  state.classify.tileSignature = '';
+  persistLocalClassifyState();
+  removeSetting(STORE.classify);
+  state.lastPlaylistInput = '';
+  resetAccountPlaylistPicker({ clearSelection: true });
+  updateAccountUI();
+  applyClassifyState();
+  closeClassifyModal();
+  showEntryView();
+  showToast('已清除当前浏览器保存的 Cookie 与分类数据');
 }
 
 /* ------------------------------ event wiring ------------------------------ */
@@ -1870,18 +2270,45 @@ async function shutdownService() {
 function bindEvents() {
   loadForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    void loadPlaylist(playlistInput.value);
+    if (!state.hasCookie) {
+      openCookieModal();
+      return;
+    }
+    if (state.accountPlaylists.authError) {
+      openCookieModal();
+      return;
+    }
+    if (state.accountPlaylists.error || (state.accountPlaylists.loaded && !state.accountPlaylists.items.length)) {
+      void refreshAccountPlaylists();
+      return;
+    }
+    void loadPlaylist(playlistSelect.value);
   });
-  $('changePlaylistBtn').addEventListener('click', () => {
-    invalidatePlayback();
-    state.status = state.playlist ? 'ready' : 'empty';
-    state.error = null;
-    updateTransportUI();
-    showEntryView();
-    playlistInput.value = state.lastPlaylistInput || '';
-    setEntryHint(state.playlist ? `当前歌单「${state.playlist.title}」共 ${state.playlist.songCount} 首。粘贴其他歌单链接即可更换。` : '', '');
-    playlistInput.focus();
-    playlistInput.select();
+  playlistSelect.addEventListener('change', () => {
+    if (playlistSelect.value) saveSetting(STORE.lastPlaylistTid, playlistSelect.value);
+  });
+  refreshPlaylistsBtn.addEventListener('click', () => {
+    if (!state.hasCookie) openCookieModal();
+    else void refreshAccountPlaylists();
+  });
+  changePlaylistBtn.addEventListener('click', () => {
+    const open = changePlaylistMenu.hidden;
+    setChangePlaylistOpen(open);
+    if (open && state.hasCookie && (!state.accountPlaylists.loaded || state.accountPlaylists.error)) {
+      void refreshAccountPlaylists({ preferredValue: state.lastPlaylistInput });
+    }
+  });
+  changePlaylistRefreshBtn.addEventListener('click', () => {
+    if (!state.hasCookie) openCookieModal();
+    else void refreshAccountPlaylists({ preferredValue: state.lastPlaylistInput });
+  });
+  document.addEventListener('click', (event) => {
+    if (changePlaylistMenu.hidden) return;
+    if (changePlaylistMenu.contains(event.target) || changePlaylistBtn.contains(event.target)) return;
+    setChangePlaylistOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setChangePlaylistOpen(false);
   });
 
   trackList.addEventListener('click', (event) => {
@@ -1897,9 +2324,54 @@ function bindEvents() {
   playBtn.addEventListener('click', () => void togglePlay());
   errorAccountBtn.addEventListener('click', openCookieModal);
   errorRetryBtn.addEventListener('click', () => void playCurrent());
-  accountBtn.addEventListener('click', () => openCookieModal());
-  quitBtn.addEventListener('click', () => void shutdownService());
-  classifySettingsBtn.addEventListener('click', () => void openClassifyModal());
+  clearLocalDataBtn.addEventListener('click', () => void clearLocalData());
+  classifySettingsBtn.addEventListener('click', () => { setMobileClassifyOpen(false); void openClassifyModal(); });
+  const mobilePlayerQuery = window.matchMedia('(max-width: 820px)');
+  const placeMobilePlayerButtons = () => {
+    if (mobilePlayerQuery.matches) {
+      nowPlaying.append(mobileClassifyBtn);
+      classifySettingsSlot.append(classifySettingsBtn);
+    } else {
+      controlsEl.append(mobileClassifyBtn);
+      classifyPanelHead.append(classifySettingsBtn);
+      setMobileClassifyOpen(false);
+    }
+  };
+  placeMobilePlayerButtons();
+  mobilePlayerQuery.addEventListener?.('change', placeMobilePlayerButtons);
+
+  let touchStart = null;
+  nowPlaying.addEventListener('pointerdown', (event) => {
+    if (!mobilePlayerQuery.matches || mobileClassifyBtn.contains(event.target)) return;
+    touchStart = { x: event.clientX, y: event.clientY, time: Date.now(), id: event.pointerId };
+  });
+  nowPlaying.addEventListener('pointerup', (event) => {
+    if (!touchStart || event.pointerId !== touchStart.id) return;
+    const dx = event.clientX - touchStart.x;
+    const dy = event.clientY - touchStart.y;
+    const elapsed = Date.now() - touchStart.time;
+    touchStart = null;
+    if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) goNext(); else goPrev();
+    } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && elapsed < 600) {
+      void togglePlay();
+    }
+  });
+  nowPlaying.addEventListener('pointercancel', () => { touchStart = null; });
+  nowPlaying.addEventListener('keydown', (event) => {
+    if (!mobilePlayerQuery.matches || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    void togglePlay();
+  });
+
+  mobileClassifyBtn.addEventListener('click', () => {
+    setMobileClassifyOpen(!playerView.classList.contains('classify-open'));
+  });
+  document.addEventListener('click', (event) => {
+    if (!playerView.classList.contains('classify-open')) return;
+    if (classifyPanel.contains(event.target) || mobileClassifyBtn.contains(event.target)) return;
+    setMobileClassifyOpen(false);
+  });
   classifyRetryBtn.addEventListener('click', () => void retryClassifyTask());
   loadTargetsBtn.addEventListener('click', () => void loadClassifyTargets());
   classifyCookieBtn.addEventListener('click', () => {
@@ -1982,7 +2454,7 @@ function bindEvents() {
         event.preventDefault();
         closeCookieModal();
       } else if (event.key === 'Tab') {
-        const focusables = Array.from(cookieForm.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')).filter((el) => !el.hidden && !el.disabled);
+        const focusables = Array.from(cookieForm.querySelectorAll('button, input, a[href], [tabindex]:not([tabindex="-1"])')).filter((el) => !el.hidden && !el.disabled);
         if (!focusables.length) return;
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
@@ -1997,7 +2469,8 @@ function bindEvents() {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    if (isTextEntryTarget(event.target)) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
     if (state.view !== 'player' || !state.playlist) return;
     const hotkeyCode = normalizeHotkeyCode(event.code);
     if (hotkeyCode && hotkeyCode !== 'KeyM') {
@@ -2024,21 +2497,20 @@ function bindEvents() {
   });
 }
 
+
 async function init() {
   try {
     localStorage.removeItem('qms.lastPlaylist');
   } catch {}
+  loadLocalClassifyState();
   audio.volume = state.volume / 100;
   updateVolumeUI();
   updateModeUI();
-  updateAccountUI();
   bindEvents();
-  void refreshSession();
-  void refreshClassifyState();
-  window.setInterval(() => {
-    if (!document.hidden && !state.shuttingDown) void refreshClassifyState();
-  }, 700);
-  playlistInput.value = '';
+  refreshSession();
+  applyClassifyState();
+  renderAccountPlaylistPicker();
+  if (state.hasCookie) void refreshAccountPlaylists();
 }
 
 void init();

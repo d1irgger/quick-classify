@@ -1,12 +1,14 @@
 {
-  "name": "qq-music-sampler-quick-classify",
-  "version": "2.2.0",
+  "name": "quick-classify",
+  "version": "2.4.0",
   "private": true,
   "type": "module",
-  "description": "快听分类：本地 QQ 音乐歌单 30 秒快速预览与快捷键实时归类工具",
+  "description": "快听分类：本机运行的 QQ 音乐歌单 30 秒快速预览与快捷分类工具",
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "start": "node server.mjs --open",
-    "serve": "node server.mjs"
+    "serve": "node server.mjs",
+    "check": "node --check server.mjs && node --check src/qq.js && node --check public/app.js && node --check test/local.test.mjs",
+    "test": "node --test test/*.test.mjs"
   }
 }
