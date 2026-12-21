@@ -2,11 +2,21 @@
 
 快听分类是一个在本机运行的 QQ 音乐歌单快速整理工具。每首歌只听 30 秒，或直接听 15 / 20 / 30 秒高潮片段；听到喜欢的，点一下就分到目标歌单，并自动播放下一首。
 
-公开在线网站已经下线。当前版本以根目录的本地版为准，不再提供公开网站服务；仓库文件继续保留，方便自己克隆、修改和在本机运行。
+公开在线网站已经下线，不再提供公开网站服务。仓库继续公开保留源码，当前 `main` 分支是 **v2.4.0 个人本地版**。
 
-## 本机运行
+![快听分类界面预览](docs/assets/preview.webp)
 
-需要 Node.js。克隆仓库后在根目录运行：
+> 预览图为演示数据，不包含真实账号信息。
+
+## 版本选择
+
+- **v2.4.0 个人本地版（当前 `main`）**：新版亮色界面，手动填 Cookie 后下拉选择账号歌单；需要本机安装 Node.js 后从源码运行。
+- **[v2.2.1 Windows 便携版](https://github.com/d1irgger/quick-classify/releases/tag/v2.2.1)**：旧版界面，解压后双击 `start.vbs` 即可运行，压缩包内已包含 Node.js 运行环境；填 Cookie 后同样可以下拉选择账号歌单。源码位于 `legacy-v2.2.1` 分支。
+- **v2.3.2 线上版**：公开网站已经下线，代码和自述只在 `archive/` 中保留作历史参考，不再部署。
+
+## 本机运行（v2.4.0）
+
+需要 Node.js 20 或更新版本。项目没有第三方运行时依赖，不需要执行 `npm install`。克隆仓库后在根目录运行：
 
 ```bash
 npm start
@@ -24,7 +34,7 @@ http://127.0.0.1:3218
 npm run serve
 ```
 
-Windows 也可以双击 `start.vbs`；启动失败时运行 `start-debug.cmd` 查看错误。默认端口被占用时，可先关闭已运行的本地服务，或换端口启动：
+Windows 源码目录也可以双击 `start.vbs`，但 `main` 分支不包含 `runtime/node.exe`，会调用系统已安装的 Node.js；启动失败时运行 `start-debug.cmd` 查看错误。想免安装运行，请下载上面的 v2.2.1 便携版。默认端口被占用时，可先关闭已运行的本地服务，或换端口启动：
 
 ```powershell
 $env:PORT = "3219"
@@ -41,7 +51,8 @@ npm start
 2. 按 `F12` 打开开发者工具，切到“网络 / Network”，刷新页面。
 3. 点开任意一条发往 `y.qq.com` 或 `musicu.fcg` 的请求，在请求头中找到 `Cookie`，复制整行的值。
 4. 回到快听分类，点击“填入 Cookie”，粘贴并保存。
-5. 在下拉列表中选择要整理的歌单，设置最多 6 个分类目标歌单后开始播放。
+5. 保存后页面会自动读取账号歌单，在下拉列表中选择要整理的歌单。
+6. 设置最多 6 个分类目标歌单后开始播放。分类目标只列自己创建、可以写入的普通歌单。
 
 Cookie 相当于登录凭证。不要把 Cookie 发给任何人，也不要提交到 Git、截图或日志中。Cookie 失效后，重新复制并点击“更新 Cookie”即可。
 
@@ -89,7 +100,7 @@ quick-classify/
     └── cloudflare-online-v2.3.2/  # 历史线上版代码，仅保留作参考
 ```
 
-旧版 Windows 便携包源码在 `legacy-v2.2.1` 分支，安装包见 GitHub Releases 的 v2.2.1。
+旧版 Windows 便携包源码在 [`legacy-v2.2.1`](https://github.com/d1irgger/quick-classify/tree/legacy-v2.2.1) 分支，安装包见 [GitHub Releases v2.2.1](https://github.com/d1irgger/quick-classify/releases/tag/v2.2.1)。历史线上版自述见 [`archive/README-v2.3.2-online.md`](archive/README-v2.3.2-online.md)。
 
 ## 开发检查
 
