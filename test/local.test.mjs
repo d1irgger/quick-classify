@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { createServer } from '../server.mjs';
+import { createServer } from '../src/server.mjs';
 import { isAllowedQQUrl } from '../src/qq.js';
 
 const originalFetch = globalThis.fetch;

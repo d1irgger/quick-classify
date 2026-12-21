@@ -6,9 +6,9 @@
   "description": "快听分类：本机运行的 QQ 音乐歌单 30 秒快速预览与快捷分类工具",
   "license": "SEE LICENSE IN LICENSE",
   "scripts": {
-    "start": "node server.mjs --open",
-    "serve": "node server.mjs",
-    "check": "node --check server.mjs && node --check src/qq.js && node --check public/app.js && node --check test/local.test.mjs",
+    "start": "node src/server.mjs --open",
+    "serve": "node src/server.mjs",
+    "check": "node --check src/server.mjs && node --check src/qq.js && node --check public/app.js && node --check test/local.test.mjs",
     "test": "node --test test/*.test.mjs"
   }
 }

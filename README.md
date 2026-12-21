@@ -68,13 +68,28 @@ Cookie 相当于登录凭证。不要把 Cookie 发给任何人，也不要提�
 
 ## 仓库结构
 
-- `server.mjs`：仅监听本机的 Node 服务与本地 API
-- `src/qq.js`：QQ 音乐接口访问与数据整理
-- `public/`：当前本地版网页界面
-- `test/`：本地 API 与 QQ 接口核心测试
-- `cloudflare/`：历史线上版代码，仅保留作参考，不再部署，也不是当前使用入口
-- `docs/preview.webp`：界面预览图
-- `README-旧版.md`：v2.3.2 线上版的历史自述，仅作保留
+```text
+quick-classify/
+├── README.md                 # 当前 v2.4.0 个人本地版使用说明
+├── LICENSE
+├── package.json              # npm start / serve / check / test
+├── start.vbs                 # Windows 隐藏启动入口
+├── start-debug.cmd           # Windows 调试启动入口
+├── src/
+│   ├── server.mjs            # 仅监听本机的 Node 服务与本地 API
+│   └── qq.js                 # QQ 音乐接口访问与数据整理
+├── public/                   # 当前本地版网页界面
+├── test/
+│   └── local.test.mjs        # 本地 API 与 QQ 接口核心测试
+├── docs/
+│   └── assets/
+│       └── preview.webp      # 界面预览图
+└── archive/
+    ├── README-v2.3.2-online.md
+    └── cloudflare-online-v2.3.2/  # 历史线上版代码，仅保留作参考
+```
+
+旧版 Windows 便携包源码在 `legacy-v2.2.1` 分支，安装包见 GitHub Releases 的 v2.2.1。
 
 ## 开发检查
 

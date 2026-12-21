@@ -8,7 +8,7 @@ where node >nul 2>nul
 if errorlevel 1 goto missing
 set "NODE_EXE=node"
 :run
-"%NODE_EXE%" "%~dp0server.mjs" --open
+"%NODE_EXE%" "%~dp0src\server.mjs" --open
 if errorlevel 1 pause
 exit /b
 :missing

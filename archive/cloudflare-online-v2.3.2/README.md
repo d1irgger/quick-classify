@@ -1,3 +1,7 @@
+> **历史归档（v2.3.2 线上版）**
+>
+> 这份 Cloudflare 线上版代码仅保留作参考，公开网站已经下线，不是当前使用入口。当前版本请看仓库根目录 [README.md](../../README.md)。
+
 # 快听分类 · Cloudflare 线上版
 
 这是「快听分类」的 Cloudflare Workers 版本：前端作为 Static Assets 发布，Worker 无状态代理 QQ 音乐接口。无需自建服务器，手机和电脑都能直接打开使用。
@@ -26,7 +30,7 @@
 需要 Node.js 20 或更新版本。
 
 ```bash
-cd cloudflare
+cd archive/cloudflare-online-v2.3.2
 npm ci
 npm run check
 npm test
@@ -38,7 +42,7 @@ npm run dev
 ## 部署到 Cloudflare
 
 ```bash
-cd cloudflare
+cd archive/cloudflare-online-v2.3.2
 npm ci
 npx wrangler login
 npm run deploy
@@ -51,7 +55,7 @@ npm run deploy
 ## 项目结构
 
 ```text
-cloudflare/
+archive/cloudflare-online-v2.3.2/
 ├── public/          # 页面、样式、浏览器端逻辑与 PWA 清单
 ├── src/             # Worker、QQ 音乐接口与扫码登录
 ├── test/            # 核心行为与安全测试

@@ -1,6 +1,6 @@
 > **历史版本自述（v2.3.2 线上版）**
 >
-> 这是公开在线网站下线前的旧版 README，仅作历史保留。文中提到的在线地址和扫码登录方式已经停用；当前使用方式请看 [README.md](README.md)。
+> 这是公开在线网站下线前的旧版 README，仅作历史保留。文中提到的在线地址和扫码登录方式已经停用；当前使用方式请看 [README.md](../README.md)。
 
 # 快听分类 Quick Classify
 
@@ -66,9 +66,9 @@
 仓库中同时保留 Windows 本地版和 Cloudflare 线上版源码：
 
 - 仓库根目录：Windows 本地版 v2.2.0
-- `cloudflare/`：Cloudflare Workers 线上版 v2.3.2
+- `archive/cloudflare-online-v2.3.2/`：Cloudflare Workers 线上版 v2.3.2
 
-如需自行部署线上版，请查看 [`cloudflare/README.md`](cloudflare/README.md)。
+如需自行部署线上版，请查看 [`archive/cloudflare-online-v2.3.2/README.md`](cloudflare-online-v2.3.2/README.md)。
 
 ## 版权与账号风险声明
 

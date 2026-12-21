@@ -5,10 +5,10 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = CreateObject("WScript.Shell")
 baseDir = fso.GetParentFolderName(WScript.ScriptFullName)
 nodeExe = fso.BuildPath(baseDir, "runtime\node.exe")
-serverFile = fso.BuildPath(baseDir, "server.mjs")
+serverFile = fso.BuildPath(baseDir, "src\server.mjs")
 If Not fso.FileExists(nodeExe) Then nodeExe = "node.exe"
 If Not fso.FileExists(serverFile) Then
-  MsgBox "server.mjs was not found next to start.vbs.", vbCritical, "Quick Listen & Sort"
+  MsgBox "src\server.mjs was not found next to start.vbs.", vbCritical, "Quick Listen & Sort"
   WScript.Quit 1
 End If
 port = shell.ExpandEnvironmentStrings("%PORT%")

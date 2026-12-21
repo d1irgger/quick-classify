@@ -16,9 +16,9 @@ import {
   getPlayback,
   normalizeCookie,
   requireCookie,
-} from './src/qq.js';
+} from './qq.js';
 
-const ROOT = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_DIR = resolve(ROOT, 'public');
 const HOST = '127.0.0.1';
 const DEFAULT_PORT = 3218;
