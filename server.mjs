@@ -131,7 +131,8 @@ function cookieAuth() {
       key = decodeURIComponent(key);
     } catch {}
   }
-  return { uin: uinMatch ? uinMatch[0] : '', key, gtk: key ? webGtk(key) : 5381 };
+  const euin = cleanText(map.get('euin') || map.get('encryptuin') || map.get('encrypt_uin') || '', 200);
+  return { uin: uinMatch ? uinMatch[0] : '', euin, key, gtk: key ? webGtk(key) : 5381 };
 }
 
 async function musicuAuthed(module, method, param) {
@@ -197,7 +198,7 @@ async function verifyQQLogin() {
     const code = login.reqCode !== 0 ? login.reqCode : login.topCode;
     throw new HttpError(401, 'QQ_LOGIN_INVALID', `QQ 音乐登录校验未通过（code=${code}）。请确认粘贴的是已登录账号的完整 Cookie（需包含 uin、qm_keyst 等字段），且没有过期。`);
   }
-  return auth;
+  return { ...auth, euin: auth.euin || findEncryptUin(login.data) };
 }
 
 async function fetchOwnedPlaylists() {
@@ -211,6 +212,128 @@ async function fetchOwnedPlaylists() {
     throw new HttpError(502, 'PLAYLIST_LIST_INVALID', 'QQ 音乐返回的歌单列表格式异常，请稍后重试。');
   }
   return normalizeOwnedPlaylists(response.data.v_playlist, auth.uin);
+}
+
+
+function playlistField(item, names) {
+  for (const name of names) {
+    if (item?.[name] !== undefined && item?.[name] !== null && item?.[name] !== '') return item[name];
+  }
+  return undefined;
+}
+
+function playlistSummary(item) {
+  if (!item || typeof item !== 'object' || item.invalid === true || Number(item.invalid) === 1) return null;
+  const tid = cleanText(playlistField(item, ['tid', 'id', 'dissid', 'disstid']) ?? '', 30);
+  const dirId = Number(playlistField(item, ['dirId', 'dirid']) ?? 0);
+  const dirType = Number(playlistField(item, ['dirType', 'dirtype']) ?? 0);
+  const name = cleanText(playlistField(item, ['dirName', 'dirname', 'title', 'dissname', 'name']) ?? '', 200);
+  const countRaw = playlistField(item, ['songNum', 'songnum', 'songCount', 'song_count', 'song_cnt', 'totalSongNum', 'total_song_num']);
+  const songCount = countRaw !== undefined && Number.isFinite(Number(countRaw)) ? Math.max(0, Number(countRaw)) : null;
+  return { tid, dirId, dirType, name, songCount };
+}
+
+function normalizeAccountPlaylists(createdRaw, favoriteRaw, ownUin) {
+  const result = [];
+  const seen = new Set();
+  const push = (item) => {
+    if (!item?.value || seen.has(item.value)) return;
+    seen.add(item.value);
+    result.push(item);
+  };
+
+  for (const item of createdRaw) {
+    if (!item || typeof item !== 'object') continue;
+    if (item.uin !== undefined && String(item.uin) !== String(ownUin)) continue;
+    const summary = playlistSummary(item);
+    if (!summary || !Number.isInteger(summary.dirId) || summary.dirId <= 0) continue;
+    if (summary.dirId === 201) {
+      push({
+        value: 'dir:201', tid: /^\d+$/.test(summary.tid) && summary.tid !== '0' ? summary.tid : '',
+        dirId: 201, name: summary.name || '我喜欢', songCount: summary.songCount, source: 'liked',
+      });
+      continue;
+    }
+    if (!summary.name) continue;
+    const hasTid = /^\d+$/.test(summary.tid) && summary.tid !== '0';
+    const preferDirectory = summary.dirId >= 200 || summary.dirType !== 0;
+    push({
+      value: hasTid && !preferDirectory ? summary.tid : `dir:${summary.dirId}`,
+      tid: hasTid ? summary.tid : '', dirId: summary.dirId,
+      name: summary.name, songCount: summary.songCount, source: 'created',
+    });
+  }
+
+  if (!result.some((item) => item.dirId === 201)) {
+    result.unshift({ value: 'dir:201', tid: '', dirId: 201, name: '我喜欢', songCount: null, source: 'liked' });
+  } else {
+    result.sort((a, b) => Number(b.source === 'liked') - Number(a.source === 'liked'));
+  }
+
+  for (const item of favoriteRaw) {
+    const summary = playlistSummary(item);
+    if (!summary?.name || !/^\d+$/.test(summary.tid) || summary.tid === '0') continue;
+    if (result.some((existing) => existing.tid && existing.tid === summary.tid)) continue;
+    push({
+      value: summary.tid, tid: summary.tid,
+      dirId: Number.isInteger(summary.dirId) && summary.dirId > 0 ? summary.dirId : 0,
+      name: summary.name, songCount: summary.songCount, source: 'favorite',
+    });
+  }
+  return result;
+}
+
+function findEncryptUin(value, depth = 0) {
+  if (!value || typeof value !== 'object' || depth > 4) return '';
+  for (const key of ['encryptUin', 'encrypt_uin', 'euin']) {
+    const text = cleanText(value[key] ?? '', 200);
+    if (text) return text;
+  }
+  for (const child of Object.values(value)) {
+    const found = findEncryptUin(child, depth + 1);
+    if (found) return found;
+  }
+  return '';
+}
+
+async function fetchAccountPlaylists() {
+  const auth = await verifyQQLogin();
+  const createdResponse = await musicuAuthed('music.musicasset.PlaylistBaseRead', 'GetPlaylistByUin', {
+    uin: auth.uin, offset: 0, size: 200,
+  });
+  if (createdResponse.topCode !== 0 || createdResponse.reqCode !== 0) {
+    const code = createdResponse.reqCode !== 0 ? createdResponse.reqCode : createdResponse.topCode;
+    throw new HttpError(401, 'QQ_AUTH_FAILED', `无法读取你的 QQ 音乐歌单（code=${code}）。请确认 Cookie 已登录且未过期后重试。`);
+  }
+  if (!Array.isArray(createdResponse.data?.v_playlist)) {
+    throw new HttpError(502, 'PLAYLIST_LIST_INVALID', 'QQ 音乐返回的歌单列表格式异常，请稍后重试。');
+  }
+
+  let favoriteRaw = [];
+  let favoritesAvailable = Boolean(auth.euin);
+  if (auth.euin) {
+    try {
+      const pageSize = 100;
+      for (let offset = 0; offset < 500; offset += pageSize) {
+        const response = await musicuAuthed('music.musicasset.PlaylistFavRead', 'CgiGetPlaylistFavInfo', {
+          uin: auth.euin, offset, size: pageSize,
+        });
+        if (response.topCode !== 0 || response.reqCode !== 0 || !Array.isArray(response.data?.v_list)) {
+          throw new Error('favorite playlists unavailable');
+        }
+        favoriteRaw.push(...response.data.v_list);
+        if (!Number(response.data.hasmore) || response.data.v_list.length < pageSize) break;
+      }
+    } catch {
+      favoriteRaw = [];
+      favoritesAvailable = false;
+    }
+  }
+
+  return {
+    playlists: normalizeAccountPlaylists(createdResponse.data.v_playlist, favoriteRaw, auth.uin),
+    favoritesAvailable,
+  };
 }
 
 function hotkeyLabel(code) {
@@ -569,7 +692,7 @@ function parsePlaylistId(raw) {
   if (/^\d{5,}$/.test(text)) return text;
   const match = text.match(/[?&](?:disstid|id)=(\d+)/i) || text.match(/\/playlist\/(\d+)/i);
   if (match) return match[1];
-  throw new HttpError(400, 'INVALID_PLAYLIST', '无法识别歌单链接，请粘贴 QQ 音乐歌单的完整链接或纯数字 ID。');
+  throw new HttpError(400, 'INVALID_PLAYLIST', '歌单选择不正确，请刷新歌单列表后重新选择。');
 }
 
 function cleanText(value, maxLength = 500) {
@@ -629,8 +752,8 @@ async function fetchPlaylist(id) {
   const cd = Array.isArray(data?.cdlist) ? data.cdlist[0] : null;
   if (!cd || !Array.isArray(cd.songlist) || !cd.songlist.length) {
     throw new HttpError(404, 'PLAYLIST_UNAVAILABLE', cookie
-      ? '没有读到这个歌单。请确认歌单链接正确、仍存在且公开，或更新你的 QQ 音乐 Cookie 后重试。'
-      : '没有读到这个歌单。私人歌单需要先在右上角“填入 Cookie”填入 QQ 音乐 Cookie；公开歌单请确认链接和歌单 ID 正确。');
+      ? '没有读到这个歌单。请刷新歌单列表后重新选择，或更新你的 QQ 音乐 Cookie 后重试。'
+      : '没有读到这个歌单，请先填入 Cookie 后从账号歌单中选择。');
   }
   const songs = cd.songlist.map(parseTrack).filter(Boolean);
   if (!songs.length) throw new HttpError(404, 'PLAYLIST_EMPTY', '这个歌单里没有可播放的歌曲。');
@@ -644,12 +767,60 @@ async function fetchPlaylist(id) {
   };
 }
 
+
+async function fetchDirectoryPlaylist(dirId) {
+  const auth = await verifyQQLogin();
+  const pageSize = 1000;
+  const rawSongs = [];
+  let info = null;
+  let total = 0;
+  for (let begin = 0; begin < 10000; begin += pageSize) {
+    const param = {
+      disstid: 0,
+      dirid: dirId,
+      tag: true,
+      song_begin: begin,
+      song_num: pageSize,
+      userinfo: true,
+      orderlist: true,
+    };
+    if (auth.euin) param.enc_host_uin = auth.euin;
+    const response = await musicuAuthed('music.srfDissInfo.DissInfo', 'CgiGetDiss', param);
+    if (response.topCode !== 0 || response.reqCode !== 0 || !response.data || typeof response.data !== 'object') {
+      const code = response.reqCode !== 0 ? response.reqCode : response.topCode;
+      throw new HttpError(502, 'PLAYLIST_UNAVAILABLE', `没有读到这个歌单（QQ 音乐 code=${code}）。请刷新歌单列表，或更新 Cookie 后重试。`);
+    }
+    info = response.data.dirinfo || info;
+    total = Math.max(total, Number(response.data.total_song_num) || 0);
+    const page = Array.isArray(response.data.songlist) ? response.data.songlist : [];
+    rawSongs.push(...page);
+    if (!page.length || !Number(response.data.hasmore) || (total > 0 && rawSongs.length >= total)) break;
+  }
+  const songs = rawSongs.map(parseTrack).filter(Boolean);
+  if (!songs.length) throw new HttpError(404, 'PLAYLIST_EMPTY', '这个歌单里没有可播放的歌曲。');
+  const summary = playlistSummary(info || {});
+  return {
+    id: `dir:${dirId}`,
+    title: summary?.name || (dirId === 201 ? '我喜欢' : `歌单 ${dirId}`),
+    creator: cleanText(info?.creator?.nick || info?.nickname || info?.nick, 120),
+    cover: normalizeCover(playlistField(info || {}, ['picurl', 'picUrl', 'logo', 'cover'])),
+    songCount: songs.length,
+    songs,
+  };
+}
+
 async function loadPlaylist(raw) {
-  const id = parsePlaylistId(raw);
-  const key = `${cookieVersion}:${id}`;
+  const value = String(raw || '').trim();
+  const dirMatch = value.match(/^dir:(\d{1,6})$/);
+  const key = `${cookieVersion}:${dirMatch ? `dir:${Number(dirMatch[1])}` : parsePlaylistId(value)}`;
   const cached = playlistCache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return cached.data;
-  const data = await fetchPlaylist(id);
+  if (cached && cached.expiresAt > Date.now()) {
+    const next = new Map();
+    for (const song of cached.data.songs) next.set(song.mid, song);
+    tracksByMid = next;
+    return cached.data;
+  }
+  const data = dirMatch ? await fetchDirectoryPlaylist(Number(dirMatch[1])) : await fetchPlaylist(parsePlaylistId(value));
   playlistCache.set(key, { data, expiresAt: Date.now() + PLAYLIST_TTL_MS });
   const next = new Map();
   for (const song of data.songs) next.set(song.mid, song);
@@ -832,6 +1003,11 @@ async function handleApi(req, res, url) {
   }
   if (pathname === '/api/classify/state' && req.method === 'GET') {
     sendJson(res, 200, publicClassifyState());
+    return;
+  }
+  if (pathname === '/api/account/playlists' && req.method === 'GET') {
+    const data = await fetchAccountPlaylists();
+    sendJson(res, 200, data);
     return;
   }
   if (pathname === '/api/classify/targets' && req.method === 'GET') {

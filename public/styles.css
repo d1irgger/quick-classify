@@ -168,12 +168,15 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 .input-row:focus-within { background: #fff; border-color: rgba(22, 133, 169, 0.48); box-shadow: 0 0 0 4px rgba(22, 133, 169, 0.095); }
-.input-row input {
+.input-row input, .input-row select {
   flex: 1; min-width: 0; padding: 11px 13px; border: 0; background: transparent; color: var(--text);
   font-size: 14.5px; outline: none;
 }
+.input-row select { cursor: pointer; text-overflow: ellipsis; }
 .input-row input::placeholder { color: #78909b; }
-.input-row input:disabled { opacity: 0.62; }
+.input-row input:disabled, .input-row select:disabled { opacity: 0.62; cursor: default; }
+.refresh-playlists-btn { flex: 0 0 auto; padding: 10px 15px; }
+.refresh-playlists-btn:disabled { opacity: 0.55; cursor: default; box-shadow: none; }
 .load-btn { min-width: 128px; }
 .btn-spinner { display: none; width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; animation: spin 0.8s linear infinite; }
 .load-btn.loading .btn-spinner { display: inline-block; }
@@ -744,8 +747,8 @@ kbd { display: inline-grid; place-items: center; min-width: 21px; height: 20px; 
   .entry-lead { font-size: 13.5px; line-height: 1.75; }
   .load-form { margin-top: 26px; }
   .input-row { flex-direction: column; align-items: stretch; padding: 6px; border-radius: 18px; }
-  .input-row input { padding: 11px 10px; font-size: 13.5px; }
-  .load-btn { width: 100%; }
+  .input-row input, .input-row select { padding: 11px 10px; font-size: 16px; min-height: 46px; }
+  .refresh-playlists-btn, .load-btn { width: 100%; }
   .feature-list { gap: 8px 7px; margin-top: 22px; }
   .feature-list li { padding: 6px 11px; font-size: 12px; }
   .player-view { gap: 12px; }

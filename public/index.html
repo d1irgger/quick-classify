@@ -47,15 +47,18 @@
         <h2 class="entry-title">先听 30 秒，<br><em>顺手就分好类。</em></h2>
         <p class="entry-lead">读取你的 QQ 音乐歌单，每首先听开头 30 秒，也可以切到高潮片段自动定位。听到想留的歌，按一下自定义快捷键，就实时加入对应的 QQ 音乐歌单，并立即播下一首。</p>
         <form id="loadForm" class="load-form" novalidate>
-          <label for="playlistInput">QQ 音乐歌单链接或 ID</label>
-          <div class="input-row">
-            <input id="playlistInput" name="playlist" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://y.qq.com/n/ryqq_v2/playlist/..." aria-describedby="entryHint">
+          <label for="playlistSelect">选择你的 QQ 音乐歌单</label>
+          <div class="input-row playlist-picker-row">
+            <select id="playlistSelect" name="playlist" aria-describedby="entryHint" disabled>
+              <option value="">请先填入 Cookie</option>
+            </select>
+            <button id="refreshPlaylistsBtn" class="btn-ghost refresh-playlists-btn" type="button" disabled>刷新列表</button>
             <button id="loadBtn" class="btn-primary load-btn" type="submit">
               <span class="btn-spinner" aria-hidden="true"></span>
-              <span id="loadBtnLabel">读取歌单</span>
+              <span id="loadBtnLabel">填入 Cookie</span>
             </button>
           </div>
-          <p id="entryHint" class="entry-hint" role="status">支持网页版歌单链接、分享链接或数字 ID。公开歌单可直接读取，随后就能边预览边归类。</p>
+          <p id="entryHint" class="entry-hint" role="status">填入 Cookie 后，这里会显示你的自建歌单、「我喜欢」和收藏歌单。</p>
         </form>
         <ul class="feature-list" aria-label="核心功能">
           <li><span></span>30 秒快速预览</li>

@@ -12,7 +12,8 @@ const $ = (id) => document.getElementById(id);
 const audio = $('audio');
 const entryView = $('entryView');
 const playerView = $('playerView');
-const playlistInput = $('playlistInput');
+const playlistSelect = $('playlistSelect');
+const refreshPlaylistsBtn = $('refreshPlaylistsBtn');
 const loadForm = $('loadForm');
 const loadBtn = $('loadBtn');
 const loadBtnLabel = $('loadBtnLabel');
@@ -126,6 +127,9 @@ const state = {
   busyLoad: false,
   lastLoadFailed: false,
   lastPlaylistInput: '',
+  accountPlaylists: [],
+  playlistsLoading: false,
+  favoritesAvailable: true,
   playToken: 0,
   playAbort: null,
   rafId: 0,
@@ -222,15 +226,74 @@ function setEntryHint(text, kind = '') {
 
 function setEntryLoading(loading) {
   loadBtn.disabled = loading;
-  playlistInput.disabled = loading;
+  playlistSelect.disabled = loading || !state.hasCookie || !state.accountPlaylists.length;
+  refreshPlaylistsBtn.disabled = loading || !state.hasCookie || state.playlistsLoading;
   loadBtn.classList.toggle('loading', loading);
-  loadBtnLabel.textContent = loading ? '读取中…' : '读取歌单';
+  loadBtnLabel.textContent = loading ? '读取中…' : (state.hasCookie ? '读取歌单' : '填入 Cookie');
+}
+
+function updatePlaylistPickerUI() {
+  playlistSelect.disabled = state.busyLoad || state.playlistsLoading || !state.hasCookie || !state.accountPlaylists.length;
+  refreshPlaylistsBtn.disabled = state.busyLoad || state.playlistsLoading || !state.hasCookie;
+  if (!state.busyLoad) loadBtnLabel.textContent = state.hasCookie ? '读取歌单' : '填入 Cookie';
+}
+
+function resetPlaylistPicker(message = '请先填入 Cookie') {
+  state.accountPlaylists = [];
+  state.favoritesAvailable = true;
+  playlistSelect.replaceChildren(new Option(message, ''));
+  playlistSelect.value = '';
+  updatePlaylistPickerUI();
+}
+
+async function loadAccountPlaylists() {
+  if (!state.hasCookie || state.playlistsLoading) return;
+  const previousValue = playlistSelect.value || state.lastPlaylistInput || '';
+  state.playlistsLoading = true;
+  playlistSelect.replaceChildren(new Option('正在读取账号歌单…', ''));
+  updatePlaylistPickerUI();
+  setEntryHint('正在读取你的账号歌单…', 'loading');
+  try {
+    let res;
+    try {
+      res = await fetch('/api/account/playlists');
+    } catch {
+      throw new AppError('LOCAL_SERVER', '连接快听分类本地服务失败，请确认本地服务仍在运行，然后重试。');
+    }
+    if (!res.ok) throw await toAppError(res);
+    const data = await res.json();
+    const playlists = Array.isArray(data?.playlists) ? data.playlists.filter((item) => item?.value && item?.name) : [];
+    state.accountPlaylists = playlists;
+    state.favoritesAvailable = data?.favoritesAvailable !== false;
+    if (!playlists.length) {
+      playlistSelect.replaceChildren(new Option('没有读到账号歌单', ''));
+      setEntryHint('没有读到账号歌单，请点“刷新列表”重试，或更新 Cookie。', 'error');
+      return;
+    }
+    playlistSelect.replaceChildren(...playlists.map((item) => {
+      const prefix = item.source === 'favorite' ? '收藏 · ' : '';
+      const count = Number.isFinite(Number(item.songCount)) && item.songCount !== null ? `（${Number(item.songCount)} 首）` : '';
+      return new Option(`${prefix}${item.name}${count}`, item.value);
+    }));
+    playlistSelect.value = playlists.some((item) => item.value === previousValue) ? previousValue : playlists[0].value;
+    setEntryHint(state.favoritesAvailable
+      ? '选择一个歌单后点“读取歌单”，就能边预览边归类。'
+      : '已读取自建歌单和「我喜欢」；收藏歌单暂时没有读到，可稍后刷新列表。', state.favoritesAvailable ? '' : 'error');
+  } catch (err) {
+    state.accountPlaylists = [];
+    playlistSelect.replaceChildren(new Option('歌单列表读取失败', ''));
+    setEntryHint(err?.message || '读取账号歌单失败，请更新 Cookie 后重试。', 'error');
+  } finally {
+    state.playlistsLoading = false;
+    updatePlaylistPickerUI();
+  }
 }
 
 function updateAccountUI() {
   accountBtn.classList.toggle('connected', state.hasCookie);
   accountLabel.textContent = state.hasCookie ? '已填入 Cookie' : '填入 Cookie';
   accountBtn.title = state.hasCookie ? 'Cookie 已填入并保存在本机内存，点击可更新或清除；30 秒预览的完整音频与快捷分类都会使用它' : '填入 QQ 音乐 Cookie，解锁更多歌曲的预览音频与快捷分类写入';
+  updatePlaylistPickerUI();
   updateClassifyUI();
 }
 
@@ -242,6 +305,12 @@ function normalizeHotkeyCode(code) {
   if (/^Numpad[0-9]$/.test(code)) return `Digit${code.slice(-1)}`;
   if (/^(Digit[0-9]|Key[A-Z])$/.test(code)) return code;
   return '';
+}
+
+function isTextEntryTarget(target) {
+  if (!(target instanceof HTMLElement) || target.closest('[hidden]')) return false;
+  if (target instanceof HTMLTextAreaElement || target.isContentEditable) return true;
+  return target instanceof HTMLInputElement && target.type !== 'range';
 }
 
 function hotkeyLabel(code) {
@@ -1658,11 +1727,16 @@ function analyzeAudioBuffer(buffer, windowSeconds) {
 
 async function loadPlaylist(raw) {
   if (state.busyLoad) return;
-  const value = String(raw ?? playlistInput.value).trim();
+  if (!state.hasCookie) {
+    showEntryView();
+    openCookieModal();
+    return;
+  }
+  const value = String(raw ?? playlistSelect.value).trim();
   if (!value) {
     showEntryView();
-    setEntryHint('请先粘贴 QQ 音乐歌单链接或 ID。', 'error');
-    playlistInput.focus();
+    setEntryHint('请先选择一个账号歌单；列表为空时点“刷新列表”。', 'error');
+    playlistSelect.focus();
     return;
   }
 
@@ -1725,6 +1799,11 @@ async function refreshSession() {
     const data = await res.json();
     state.hasCookie = Boolean(data.hasCookie);
     updateAccountUI();
+    if (state.hasCookie) void loadAccountPlaylists();
+    else {
+      resetPlaylistPicker();
+      setEntryHint('填入 Cookie 后，这里会显示你的自建歌单、「我喜欢」和收藏歌单。', '');
+    }
   } catch {
     accountLabel.textContent = '服务未连接';
     accountBtn.classList.remove('connected');
@@ -1813,6 +1892,9 @@ async function clearCookie() {
     }
     if (!res.ok) throw await toAppError(res);
     state.hasCookie = false;
+    state.lastPlaylistInput = '';
+    resetPlaylistPicker();
+    setEntryHint('填入 Cookie 后，这里会显示你的自建歌单、「我喜欢」和收藏歌单。', '');
     updateAccountUI();
     if (state.status === 'error' && state.error?.code === 'NO_STREAM') {
       state.error = { code: 'LOGIN_REQUIRED', message: 'QQ 音乐没有向匿名会话提供这首歌的音频。它可能需要登录，请点右上角“填入 Cookie”填入你的 QQ 音乐 Cookie 后重试。' };
@@ -1827,8 +1909,8 @@ async function clearCookie() {
 }
 
 function afterCredentialsChanged() {
-  if (state.view === 'entry' && state.lastLoadFailed && !state.busyLoad) {
-    void loadPlaylist(playlistInput.value);
+  if (state.view === 'entry' && !state.busyLoad) {
+    void loadAccountPlaylists();
   } else if (state.view === 'player' && state.status === 'error') {
     void playCurrent();
   }
@@ -1864,7 +1946,18 @@ async function shutdownService() {
 function bindEvents() {
   loadForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    void loadPlaylist(playlistInput.value);
+    if (!state.hasCookie) {
+      openCookieModal();
+      return;
+    }
+    void loadPlaylist(playlistSelect.value);
+  });
+  refreshPlaylistsBtn.addEventListener('click', () => {
+    if (!state.hasCookie) {
+      openCookieModal();
+      return;
+    }
+    void loadAccountPlaylists();
   });
   $('changePlaylistBtn').addEventListener('click', () => {
     invalidatePlayback();
@@ -1872,10 +1965,12 @@ function bindEvents() {
     state.error = null;
     updateTransportUI();
     showEntryView();
-    playlistInput.value = state.lastPlaylistInput || '';
-    setEntryHint(state.playlist ? `当前歌单「${state.playlist.title}」共 ${state.playlist.songCount} 首。粘贴其他歌单链接即可更换。` : '', '');
-    playlistInput.focus();
-    playlistInput.select();
+    if (state.lastPlaylistInput && state.accountPlaylists.some((item) => item.value === state.lastPlaylistInput)) {
+      playlistSelect.value = state.lastPlaylistInput;
+    }
+    updatePlaylistPickerUI();
+    setEntryHint(state.playlist ? `当前歌单「${state.playlist.title}」共 ${state.playlist.songCount} 首。选择其他歌单后点“读取歌单”即可更换。` : '选择一个歌单后点“读取歌单”。', '');
+    playlistSelect.focus();
   });
 
   trackList.addEventListener('click', (event) => {
@@ -1991,8 +2086,7 @@ function bindEvents() {
       return;
     }
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
-    const target = event.target;
-    if (target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)) return;
+    if (isTextEntryTarget(event.target)) return;
     if (state.view !== 'player' || !state.playlist) return;
     const hotkeyCode = normalizeHotkeyCode(event.code);
     if (hotkeyCode && hotkeyCode !== 'KeyM') {
@@ -2033,7 +2127,7 @@ async function init() {
   window.setInterval(() => {
     if (!document.hidden && !state.shuttingDown) void refreshClassifyState();
   }, 700);
-  playlistInput.value = '';
+  resetPlaylistPicker();
 }
 
 void init();
